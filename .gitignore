@@ -1,0 +1,20 @@
+# secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# local data and uploads
+*.db
+*.sqlite3
+uploads/
+student_profile_picture*.jpg
+course_*_student_*.pdf
+
+# editor and OS
+.vscode/
+.idea/
+.DS_Store
