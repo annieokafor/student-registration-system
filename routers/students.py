@@ -1,7 +1,8 @@
 from fastapi import APIRouter,Path,Query,Cookie,Header,status,Form,HTTPException,File,UploadFile
+import secrets
 from typing import Annotated
-from fastapi.encoders import jsonable_encoder
-from schemas import StudentInput,Studentquery,Cookies,StudentOutput,StudentInDB,AcademicLevel, ProgramTrack
+from config import settings
+from schemas import StudentInput,Studentquery,Cookies,StudentOutput,StudentInDB,AcademicLevel,ProgramTrack,LoginResponse,PreferencesResponse
 
 router=APIRouter(
     prefix="/student",
@@ -29,7 +30,7 @@ async def filter_students(
 @router.post(
         "/login/",
         status_code=status.HTTP_200_OK,
-        response_model=StudentOutput,
+        response_model=LoginResponse,
         response_model_exclude_none=True,
         #Documentation :)
         description="This part allows you login or access your identity",
@@ -76,7 +77,7 @@ async def upload_and_save_avatar(
 @router.get(
         "/preferences/",
         status_code=status.HTTP_200_OK,
-        response_model=StudentOutput,
+        response_model=PreferencesResponse,
         response_model_exclude_none=True,
         #Documentation :)
         description="This is all about client preferences",
@@ -92,8 +93,7 @@ async def userpreferences(prefs:Annotated[Cookies,Cookie()]):
 
 @router.get("/verify-header/")
 async def verify_header(x_app_secret_key: Annotated[str | None, Header()] = None):
-    secret_key = "superdupersecretkey.3c"
-    if x_app_secret_key != secret_key:
+    if x_app_secret_key is None or not secrets.compare_digest(x_app_secret_key, settings.app_secret_key):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Unauthorised access!"
@@ -110,21 +110,12 @@ async def register_student(session_id:Annotated[str|None,Cookie()]=None):
         )
     return{"message":"You are registered!"}
 
-@router.get("/verifyheader/")
-async def verify_header(x_app_secret_key:Annotated[str|None,Header()]=None):
-    secret_key="superdupersecretkey.3c"
-    if x_app_secret_key == secret_key:
-            raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Unauthorised access!"
-        )
-
 async def fake_password_hasher(raw_password:str):
     return "studying_is_fun" + raw_password
 
 async def fake_save_student(student_in:StudentInput):
     hashed_password=await fake_password_hasher(student_in.password)
-    student_in_db=StudentInDB(**student_in.model_dump(),hashed_password=hashed_password)
+    student_in_db=StudentInDB(**student_in.model_dump(exclude={"password"}),hashed_password=hashed_password)
     return student_in_db
 
 @router.post("/",
@@ -134,18 +125,6 @@ async def fake_save_student(student_in:StudentInput):
 async def save_and_create_students(student:StudentInput):
     student_saved=await fake_save_student(student)
     return student_saved
-
-fake_db={}
-@router.post("/", response_model=StudentOutput, status_code=status.HTTP_201_CREATED)
-async def create_student(student_in_DBstorage: StudentInput):
-    json_compatible_student_data=jsonable_encoder(student_in_DBstorage)
-    
-
-@router.post("/", response_model=StudentOutput, status_code=status.HTTP_201_CREATED)
-async def create_student(student: StudentInput):
-    #This is for the Enum part..makes it cleaner.
-    print(f"Creating student in track: {student.track.value}")
-    return student
 
 @router.get("/search/")
 async def search_student(filterqueries:Annotated[Studentquery,Query()]):

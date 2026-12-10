@@ -49,7 +49,7 @@ async def course_timetable(
     }
 
 @router.post("/{courseID}/enroll/")
-async def enroll_courses(enrollment: Enrollment):
+async def enroll_courses(courseID: int, enrollment: Enrollment):
     return {"EnrollmentInfo": enrollment}
 
 @router.post("/{course_id}/submit-assignment")

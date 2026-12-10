@@ -46,6 +46,8 @@ class StudentInput(StudentBase):
     level: AcademicLevel = AcademicLevel.YEAR_300
     
 class StudentOutput(StudentBase):
+    # Output models filter what is returned, so extra fields (email, hashed_password) are dropped, not rejected
+    model_config=ConfigDict(extra="ignore")
     registration_date_time: datetime = Field(default_factory=datetime.now)
     track: ProgramTrack
     level: AcademicLevel
@@ -53,13 +55,16 @@ class StudentOutput(StudentBase):
 class StudentInDB(StudentBase):
     email: EmailStr = Field(max_length=70)
     hashed_password: str
+    registration_date_time: datetime
+    track: ProgramTrack
+    level: AcademicLevel
 
 class Studentquery(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    name: str|None=Field(max_length=50,min_length=3)
-    email: EmailStr|None=Field(max_length=50)
-    age: int|None=Field(gt=0)
-    program: str|None=Field(description="Program read by the Student",max_length=100)
+    name: str|None=Field(default=None,max_length=50,min_length=3)
+    email: EmailStr|None=Field(default=None,max_length=50)
+    age: int|None=Field(default=None,gt=0)
+    program: str|None=Field(default=None,description="Program read by the Student",max_length=100)
     limit:int=Field(default=1,description="Limit to the pages",gt=0)
     skip:int=Field(gt=0,default=1)
     order_by: OrderByDirection = OrderByDirection.CREATED_AT
@@ -90,9 +95,9 @@ class Enrollment(BaseModel):
 
 class Coursequery(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    lecturer: str|None = Field(title="Name of the lecturer", max_length=40)
-    courseCode: str|None = Field(examples=["MATH295"], pattern="^[A-Z]{3}[0-9]{3}$")
-    creditRange: int|None = Field(description="Credit hours for the course", ge=1, lt=4)
+    lecturer: str|None = Field(default=None, title="Name of the lecturer", max_length=40)
+    courseCode: str|None = Field(default=None, examples=["MAT295"], pattern="^[A-Z]{3}[0-9]{3}$")
+    creditRange: int|None = Field(default=None, description="Credit hours for the course", ge=1, lt=4)
     tag: list[str]| None= Field(default=None)
     order_by:str=Field(default="created_at")
 
@@ -101,6 +106,13 @@ class Cookies(BaseModel):
     theme:str=Field(default="light")
     font_size:int=Field(default=14)
     language:str=Field(default="en")
+
+class LoginResponse(BaseModel):
+    username:str
+    status:str
+
+class PreferencesResponse(BaseModel):
+    userpreferences:Cookies
 
 class CommonHeaders(BaseModel):
     x_token:str
