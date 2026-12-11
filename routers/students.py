@@ -1,15 +1,20 @@
-import secrets
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, File, Form, Header, HTTPException, Path, Query, Response, UploadFile, status
+from fastapi import APIRouter, Cookie, File, Path, Query, Response, UploadFile, status
+from sqlalchemy.orm import selectinload
 from sqlmodel import col, select
 
 from config import settings
 from database import SessionDep
-from models import Course, CoursePublic, Enrollment, Student, StudentCreate, StudentPatch, StudentPublic, StudentUpdate
-from routers.common import conflict, get_or_404, save
-from schemas import Cookies, LoginResponse, PreferencesResponse, StudentOrderBy, StudentQuery
+from dependencies import AdminUser, CurrentUser, StaffUser, ensure_can_access_student, forbidden
+from models import (
+    STUDENT_SELF_EDITABLE, Course, CoursePublic, Enrollment, Student, StudentCreate,
+    StudentPatch, StudentPublic, StudentUpdate, User,
+)
+from routers.common import ensure_email_free, get_or_404, save
+from schemas import Cookies, PreferencesResponse, Role, StudentOrderBy, StudentQuery
 from security import hash_password
+from uploads import ASSIGNMENTS, AVATARS, delete_upload, image_extension, read_limited, save_upload
 
 router = APIRouter(
     prefix="/student",
@@ -19,12 +24,26 @@ router = APIRouter(
 StudentID = Annotated[int, Path(gt=0, description="The student's ID", examples=[7])]
 
 
-def ensure_email_free(session: SessionDep, email: str, exclude_id: int | None = None) -> None:
-    statement = select(Student.id).where(Student.email == email)
-    if exclude_id is not None:
-        statement = statement.where(Student.id != exclude_id)
-    if session.exec(statement).first() is not None:
-        raise conflict(f"A student with email {email} already exists")
+def ensure_student_may_change(user: User, student: Student, changes: dict) -> None:
+    """Students may change only their name, age and email. Sending an admin-only field unchanged is allowed,
+    so a student's PUT can repeat their current program, track and level."""
+    if user.role != Role.STUDENT:
+        return
+    changed = {field for field, value in changes.items() if field not in STUDENT_SELF_EDITABLE
+               and getattr(student, field) != value}
+    if changed:
+        raise forbidden(f"Students cannot change: {', '.join(sorted(changed))}")
+
+
+def apply_student_changes(session: SessionDep, student: Student, changes: dict) -> StudentPublic:
+    email = changes.pop("email", None)
+    if email is not None and email != student.user.email:
+        ensure_email_free(session, email, exclude_user_id=student.user_id)
+        student.user.email = email
+        session.add(student.user)
+    student.sqlmodel_update(changes)
+    student = save(session, student, f"An account with email {email} already exists")
+    return StudentPublic.from_student(student)
 
 
 # ---------------------------------------------------------------- CRUD
@@ -33,26 +52,26 @@ def ensure_email_free(session: SessionDep, email: str, exclude_id: int | None = 
     "/",
     response_model=StudentPublic,
     status_code=status.HTTP_201_CREATED,
-    summary="Create a new student")
-def create_student(student_in: StudentCreate, session: SessionDep):
+    summary="Create a student and their login account (admin only)")
+def create_student(student_in: StudentCreate, _admin: AdminUser, session: SessionDep):
     ensure_email_free(session, student_in.email)
-    student = Student.model_validate(
-        student_in.model_dump(exclude={"password"}),
-        update={"hashed_password": hash_password(student_in.password)},
-    )
-    return save(session, student, f"A student with email {student_in.email} already exists")
+    user = User(email=student_in.email, hashed_password=hash_password(student_in.password), role=Role.STUDENT)
+    # Built directly (not model_validate): user_id is filled in from the linked account when it is saved.
+    student = Student(**student_in.model_dump(exclude={"email", "password"}), user=user)
+    student = save(session, student, f"An account with email {student_in.email} already exists")
+    return StudentPublic.from_student(student)
 
 
 @router.get(
     "/",
     response_model=list[StudentPublic],
-    summary="List students, with optional filters and pagination")
-def list_students(query: Annotated[StudentQuery, Query()], session: SessionDep):
-    statement = select(Student)
+    summary="List students, with optional filters and pagination (admin, registrar)")
+def list_students(query: Annotated[StudentQuery, Query()], _staff: StaffUser, session: SessionDep):
+    statement = select(Student).join(User).options(selectinload(Student.user))
     if query.name:
         statement = statement.where(col(Student.name).icontains(query.name))
     if query.email:
-        statement = statement.where(Student.email == query.email.lower())
+        statement = statement.where(User.email == query.email.lower())
     if query.age is not None:
         statement = statement.where(Student.age == query.age)
     if query.program:
@@ -65,32 +84,13 @@ def list_students(query: Annotated[StudentQuery, Query()], session: SessionDep):
     order_column = {
         StudentOrderBy.CREATED_AT: Student.registration_date_time,
         StudentOrderBy.NAME: Student.name,
-        StudentOrderBy.EMAIL: Student.email,
+        StudentOrderBy.EMAIL: User.email,
     }[query.order_by]
     statement = statement.order_by(order_column, Student.id).offset(query.skip).limit(query.limit)
-    return session.exec(statement).all()
+    return [StudentPublic.from_student(student) for student in session.exec(statement).all()]
 
 
 # Static paths are declared before /{student_id} so they are matched first.
-
-@router.post(
-        "/login/",
-        status_code=status.HTTP_200_OK,
-        response_model=LoginResponse,
-        response_model_exclude_none=True,
-        description="This part allows you login or access your identity",
-        summary="Allows client to login",
-        include_in_schema=True,
-        deprecated=False
-        )
-async def login(
-    username:Annotated[str,Form()],
-    password:Annotated[str,Form()]
-):
-    return{
-        "username":username,
-        "status":"authenticated"
-    }
 
 @router.get(
         "/preferences/",
@@ -99,67 +99,57 @@ async def login(
         response_model_exclude_none=True,
         description="This is all about client preferences",
         summary="Allows the client to get preferences",
-        include_in_schema=True,
-        deprecated=False
         )
-async def userpreferences(prefs:Annotated[Cookies,Cookie()]):
-    return{
-        "userpreferences":prefs.model_dump()
+async def userpreferences(prefs: Annotated[Cookies, Cookie()]):
+    return {
+        "userpreferences": prefs.model_dump()
     }
 
-@router.get("/verify-header/")
-async def verify_header(x_app_secret_key: Annotated[str | None, Header()] = None):
-    if x_app_secret_key is None or not secrets.compare_digest(x_app_secret_key, settings.app_secret_key):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Unauthorised access!"
-        )
-    return {"message": "Request sent!"}
 
-@router.get("/register/")
-async def register_student(session_id:Annotated[str|None,Cookie()]=None):
-    browser_cookies=["abed1234","hnbv456"]
-    if session_id not in browser_cookies:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Registration Invalid or Session Expired"
-        )
-    return{"message":"You are registered!"}
+@router.get("/{student_id}", response_model=StudentPublic, summary="Get one student (admin, registrar, or yourself)")
+def read_student(student_id: StudentID, user: CurrentUser, session: SessionDep):
+    ensure_can_access_student(user, student_id, Role.ADMIN, Role.REGISTRAR)
+    return StudentPublic.from_student(get_or_404(session, Student, student_id))
 
 
-@router.get("/{student_id}", response_model=StudentPublic, summary="Get one student")
-def read_student(student_id: StudentID, session: SessionDep):
-    return get_or_404(session, Student, student_id)
-
-
-@router.put("/{student_id}", response_model=StudentPublic, summary="Replace a student's details")
-def replace_student(student_id: StudentID, student_in: StudentUpdate, session: SessionDep):
+@router.put("/{student_id}", response_model=StudentPublic,
+            summary="Replace a student's details (admin, or yourself: name, age and email only)")
+def replace_student(student_id: StudentID, student_in: StudentUpdate, user: CurrentUser, session: SessionDep):
+    ensure_can_access_student(user, student_id, Role.ADMIN)
     student = get_or_404(session, Student, student_id)
-    ensure_email_free(session, student_in.email, exclude_id=student_id)
-    student.sqlmodel_update(student_in.model_dump())
-    return save(session, student, f"A student with email {student_in.email} already exists")
+    changes = student_in.model_dump()
+    ensure_student_may_change(user, student, changes)
+    return apply_student_changes(session, student, changes)
 
 
-@router.patch("/{student_id}", response_model=StudentPublic, summary="Change some of a student's details")
-def update_student(student_id: StudentID, student_in: StudentPatch, session: SessionDep):
+@router.patch("/{student_id}", response_model=StudentPublic,
+              summary="Change some of a student's details (admin, or yourself: name, age and email only)")
+def update_student(student_id: StudentID, student_in: StudentPatch, user: CurrentUser, session: SessionDep):
+    ensure_can_access_student(user, student_id, Role.ADMIN)
     student = get_or_404(session, Student, student_id)
     changes = student_in.model_dump(exclude_unset=True)
-    if "email" in changes:
-        ensure_email_free(session, changes["email"], exclude_id=student_id)
-    student.sqlmodel_update(changes)
-    return save(session, student, f"A student with email {changes.get('email')} already exists")
+    ensure_student_may_change(user, student, changes)
+    return apply_student_changes(session, student, changes)
 
 
-@router.delete("/{student_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete a student and their enrollments")
-def delete_student(student_id: StudentID, session: SessionDep):
+@router.delete("/{student_id}", status_code=status.HTTP_204_NO_CONTENT,
+               summary="Delete a student, their account, enrollments and files (admin only)")
+def delete_student(student_id: StudentID, _admin: AdminUser, session: SessionDep):
     student = get_or_404(session, Student, student_id)
-    session.delete(student)
+    avatar = student.profile_picture
+    assignments = [submission.stored_filename for submission in student.submissions]
+    session.delete(student.user)  # the database cascades to the student, enrollments and submissions
     session.commit()
+    delete_upload(AVATARS, avatar)
+    for filename in assignments:
+        delete_upload(ASSIGNMENTS, filename)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/{student_id}/courses", response_model=list[CoursePublic], summary="Courses a student is enrolled in")
-def list_student_courses(student_id: StudentID, session: SessionDep):
+@router.get("/{student_id}/courses", response_model=list[CoursePublic],
+            summary="Courses a student is enrolled in (admin, registrar, or yourself)")
+def list_student_courses(student_id: StudentID, user: CurrentUser, session: SessionDep):
+    ensure_can_access_student(user, student_id, Role.ADMIN, Role.REGISTRAR)
     get_or_404(session, Student, student_id)
     statement = (
         select(Course)
@@ -172,25 +162,28 @@ def list_student_courses(student_id: StudentID, session: SessionDep):
 
 @router.post(
         "/{student_id}/profile_picture",
+        response_model=StudentPublic,
         status_code=status.HTTP_201_CREATED,
-        response_model_exclude_none=True,
-        description="create your profile picture",
-        summary="Allows client to have an avatar",
-        include_in_schema=True,
-        deprecated=False
+        summary="Upload a profile picture: JPEG or PNG, up to 2 MB (admin, or yourself)",
         )
-async def upload_and_save_avatar(
-    student_id: int,
-    profile_picture: Annotated[UploadFile, File()]
+def upload_profile_picture(
+    student_id: StudentID,
+    profile_picture: Annotated[UploadFile, File()],
+    user: CurrentUser,
+    session: SessionDep,
 ):
-    contents = await profile_picture.read()
-    student_profile_picture= f"student_profile_picture{student_id}.jpg"
+    ensure_can_access_student(user, student_id, Role.ADMIN)
+    student = get_or_404(session, Student, student_id)
+    data = read_limited(profile_picture, settings.max_avatar_bytes)
+    extension = image_extension(data)
 
-    #Write the contents to a file on your computer ("wb" = Write Binary)
-    with open(student_profile_picture, "wb") as f:
-        f.write(contents)
-
-    return {
-        "message": "File saved successfully!",
-        "saved_as": student_profile_picture
-    }
+    old_picture = student.profile_picture
+    new_picture = save_upload(AVATARS, data, extension)
+    student.profile_picture = new_picture
+    try:
+        student = save(session, student, "Could not save the profile picture")
+    except Exception:
+        delete_upload(AVATARS, new_picture)  # don't leave an orphan file if the database write fails
+        raise
+    delete_upload(AVATARS, old_picture)
+    return StudentPublic.from_student(student)

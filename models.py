@@ -1,10 +1,11 @@
 from datetime import datetime, timedelta, timezone
+from typing import Optional
 
 from pydantic import ConfigDict, EmailStr, computed_field, field_validator, model_validator
 from sqlalchemy import JSON, CheckConstraint, Column, UniqueConstraint
 from sqlmodel import Field, Relationship, SQLModel
 
-from schemas import AcademicLevel, ProgramTrack
+from schemas import AcademicLevel, ProgramTrack, Role
 
 
 COURSE_CODE_PATTERN = r"^[A-Z]{3}[0-9]{3}$"
@@ -79,29 +80,103 @@ class EnrollmentPublic(SQLModel):
     enrolled_at: datetime
 
 
+# ---------------------------------------------------------------- users (login accounts)
+
+class User(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    email: str = Field(max_length=70, unique=True, index=True)
+    hashed_password: str
+    role: Role
+    is_active: bool = True
+    created_at: datetime = Field(default_factory=utcnow)
+
+    student: Optional["Student"] = Relationship(
+        back_populates="user",
+        cascade_delete=True,
+        passive_deletes=True,
+        sa_relationship_kwargs={"uselist": False},
+    )
+
+
+class UserPublic(SQLModel):
+    id: int
+    email: str
+    role: Role
+    is_active: bool
+    created_at: datetime
+    student_id: int | None = None
+
+    @classmethod
+    def from_user(cls, user: User) -> "UserPublic":
+        return cls.model_validate(user, update={"student_id": user.student.id if user.student else None})
+
+
+class StaffCreate(SQLModel):
+    """Admin creates admin or registrar accounts. Student accounts are created with POST /student/."""
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr = Field(max_length=70)
+    password: str = Field(min_length=8, max_length=128)
+    role: Role
+
+    _lower_email = field_validator("email")(_normalize_email)
+
+    @field_validator("role")
+    @classmethod
+    def staff_roles_only(cls, role: Role) -> Role:
+        if role == Role.STUDENT:
+            raise ValueError("create student accounts with POST /student/, which also creates their profile")
+        return role
+
+
+class UserAdminPatch(PatchModel):
+    role: Role | None = None
+    is_active: bool | None = None
+
+
+class PasswordChange(SQLModel):
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str = Field(max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class Token(SQLModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int = Field(description="Seconds until the token expires")
+
+
 # ---------------------------------------------------------------- students
 
-class StudentBase(SQLModel):
+# Students may change these about themselves; everything else is admin-only.
+STUDENT_SELF_EDITABLE = frozenset({"name", "age", "email"})
+
+
+class StudentProfile(SQLModel):
     name: str = Field(min_length=3, max_length=50)
     age: int = Field(gt=0, lt=120)
     program: str = Field(max_length=100, description="The program offered by the student")
-    email: EmailStr = Field(max_length=70)
     track: ProgramTrack
     level: AcademicLevel = AcademicLevel.YEAR_300
 
 
-class Student(StudentBase, table=True):
+class Student(StudentProfile, table=True):
     id: int | None = Field(default=None, primary_key=True)
-    email: str = Field(max_length=70, unique=True, index=True)
-    hashed_password: str
+    user_id: int = Field(foreign_key="user.id", ondelete="CASCADE", unique=True, index=True)
     registration_date_time: datetime = Field(default_factory=utcnow)
+    profile_picture: str | None = Field(default=None, max_length=64, description="Stored file name in uploads/avatars")
 
+    user: User = Relationship(back_populates="student")
     enrollments: list[Enrollment] = Relationship(
+        back_populates="student", cascade_delete=True, passive_deletes=True
+    )
+    submissions: list["Submission"] = Relationship(
         back_populates="student", cascade_delete=True, passive_deletes=True
     )
 
 
-class StudentCreate(StudentBase):
+class StudentCreate(StudentProfile):
     model_config = ConfigDict(
         extra="forbid",
         json_schema_extra={
@@ -116,22 +191,25 @@ class StudentCreate(StudentBase):
             }]
         },
     )
-    password: str = Field(min_length=1)
+    email: EmailStr = Field(max_length=70)
+    password: str = Field(min_length=8, max_length=128)
 
     _lower_email = field_validator("email")(_normalize_email)
 
 
-class StudentUpdate(StudentBase):
-    """PUT: every editable field is required. The password is not changed here."""
+class StudentUpdate(StudentProfile):
+    """PUT: every field is required. Students may only change name, age and email;
+    program, track and level must be sent unchanged. The password is changed at /users/me/password."""
     model_config = ConfigDict(extra="forbid")
 
+    email: EmailStr = Field(max_length=70)
     level: AcademicLevel
 
     _lower_email = field_validator("email")(_normalize_email)
 
 
 class StudentPatch(PatchModel):
-    """PATCH: send only the fields you want to change."""
+    """PATCH: send only the fields you want to change. Students may only change name, age and email."""
 
     name: str | None = Field(default=None, min_length=3, max_length=50)
     age: int | None = Field(default=None, gt=0, lt=120)
@@ -143,9 +221,39 @@ class StudentPatch(PatchModel):
     _lower_email = field_validator("email")(_normalize_email)
 
 
-class StudentPublic(StudentBase):
+class StudentPublic(StudentProfile):
     id: int
+    email: str
     registration_date_time: datetime
+    profile_picture: str | None = None
+
+    @classmethod
+    def from_student(cls, student: Student) -> "StudentPublic":
+        return cls.model_validate(student, update={"email": student.user.email})
+
+
+# ---------------------------------------------------------------- assignment submissions
+
+class Submission(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    student_id: int = Field(foreign_key="student.id", ondelete="CASCADE", index=True)
+    course_id: int = Field(foreign_key="course.id", ondelete="CASCADE", index=True)
+    stored_filename: str = Field(max_length=64, unique=True, description="Generated name in uploads/assignments")
+    original_filename: str = Field(max_length=255)
+    notes: str = Field(default="", max_length=2000)
+    submitted_at: datetime = Field(default_factory=utcnow)
+
+    student: "Student" = Relationship(back_populates="submissions")
+    course: "Course" = Relationship(back_populates="submissions")
+
+
+class SubmissionPublic(SQLModel):
+    id: int
+    student_id: int
+    course_id: int
+    original_filename: str
+    notes: str
+    submitted_at: datetime
 
 
 # ---------------------------------------------------------------- courses
@@ -169,6 +277,9 @@ class Course(CourseBase, table=True):
     tags: list[str] = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
 
     enrollments: list[Enrollment] = Relationship(
+        back_populates="course", cascade_delete=True, passive_deletes=True
+    )
+    submissions: list[Submission] = Relationship(
         back_populates="course", cascade_delete=True, passive_deletes=True
     )
 

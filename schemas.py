@@ -10,6 +10,12 @@ class ProgramTrack(str, Enum):
     MATERIAL_SCIENCE = "Material Science"
 
 
+class Role(str, Enum):
+    ADMIN = "admin"
+    REGISTRAR = "registrar"
+    STUDENT = "student"
+
+
 class AcademicLevel(str, Enum):
     YEAR_100 = "100"
     YEAR_200 = "200"
@@ -70,16 +76,5 @@ class Cookies(BaseModel):
     language: str = Field(default="en")
 
 
-class LoginResponse(BaseModel):
-    username: str
-    status: str
-
-
 class PreferencesResponse(BaseModel):
     userpreferences: Cookies
-
-
-class CommonHeaders(BaseModel):
-    x_token: str
-    x_request_id: str | None = None
-    accept_language: str = Field(default="en")

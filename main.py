@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from database import create_db_and_tables
-from routers import courses, students
+from routers import auth, courses, students, users
 
 
 @asynccontextmanager
@@ -14,6 +14,8 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="Student Registration System", lifespan=lifespan)
 
+app.include_router(auth.router)
+app.include_router(users.router)
 app.include_router(students.router)
 app.include_router(courses.router)
 

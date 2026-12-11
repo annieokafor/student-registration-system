@@ -3,7 +3,7 @@ from collections.abc import Generator
 from typing import Annotated
 
 from fastapi import Depends
-from sqlalchemy import event
+from sqlalchemy import event, inspect
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel, create_engine
 
@@ -22,10 +22,29 @@ def enable_sqlite_foreign_keys(dbapi_connection, _connection_record):
         cursor.close()
 
 
-def create_db_and_tables() -> None:
+class OutdatedDatabaseError(RuntimeError):
+    pass
+
+
+def check_schema_is_current(bind=None) -> None:
+    """create_all() adds missing tables but never changes existing ones, so a database made by an
+    older version of the app would fail later, mid-request. Stop at startup with a clear message instead."""
+    inspector = inspect(bind or engine)
+    if inspector.has_table("student"):
+        columns = {column["name"] for column in inspector.get_columns("student")}
+        if "user_id" not in columns or "hashed_password" in columns:
+            raise OutdatedDatabaseError(
+                f"The database at {settings.database_url} was created by an older version of this app "
+                "(before login accounts). It has no migration path: delete the file and restart the app, "
+                "then run `python -m create_admin` to create the first admin."
+            )
+
+
+def create_db_and_tables(bind=None) -> None:
     import models  # noqa: F401  (registers the tables on SQLModel.metadata)
 
-    SQLModel.metadata.create_all(engine)
+    check_schema_is_current(bind)
+    SQLModel.metadata.create_all(bind or engine)
 
 
 def get_session() -> Generator[Session, None, None]:

@@ -2,7 +2,7 @@ from typing import TypeVar
 
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import Session, SQLModel
+from sqlmodel import Session, SQLModel, select
 
 T = TypeVar("T", bound=SQLModel)
 
@@ -31,3 +31,13 @@ def save(session: Session, record: T, conflict_detail: str) -> T:
         raise conflict(conflict_detail)
     session.refresh(record)
     return record
+
+
+def ensure_email_free(session: Session, email: str, exclude_user_id: int | None = None) -> None:
+    from models import User  # local import: models is not needed by the other helpers
+
+    statement = select(User.id).where(User.email == email)
+    if exclude_user_id is not None:
+        statement = statement.where(User.id != exclude_user_id)
+    if session.exec(statement).first() is not None:
+        raise conflict(f"An account with email {email} already exists")
