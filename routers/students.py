@@ -1,7 +1,8 @@
 import secrets
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Cookie, File, Path, Query, Response, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Cookie, File, HTTPException, Path, Query, Response, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import selectinload
 from sqlmodel import col, select
 
@@ -17,7 +18,7 @@ from schemas import Cookies, PreferencesResponse, Role, StudentOrderBy, StudentQ
 from email_service import send_email_change_email
 from ratelimit import hit as rate_limit_hit
 from security import create_email_token, hash_password
-from uploads import ASSIGNMENTS, AVATARS, delete_upload, image_extension, read_limited, save_upload
+from uploads import ASSIGNMENTS, AVATARS, delete_upload, image_extension, read_limited, save_upload, upload_path
 
 router = APIRouter(
     prefix="/student",
@@ -231,3 +232,25 @@ def upload_profile_picture(
         raise
     delete_upload(AVATARS, old_picture)
     return StudentPublic.from_student(student)
+
+
+_AVATAR_TYPES = {".jpg": "image/jpeg", ".png": "image/png"}
+
+
+@router.get(
+        "/{student_id}/profile_picture",
+        response_class=FileResponse,
+        summary="Download a student's profile picture (admin, registrar, or yourself)",
+        responses={200: {"content": {"image/jpeg": {}, "image/png": {}}}},
+        )
+def get_profile_picture(student_id: StudentID, user: CurrentUser, session: SessionDep):
+    ensure_can_access_student(user, student_id, Role.ADMIN, Role.REGISTRAR)
+    student = get_or_404(session, Student, student_id)
+    path = upload_path(AVATARS, student.profile_picture) if student.profile_picture else None
+    if path is None or not path.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This student has no profile picture")
+    return FileResponse(
+        path,
+        media_type=_AVATAR_TYPES.get(path.suffix, "application/octet-stream"),
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )

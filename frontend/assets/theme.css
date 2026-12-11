@@ -1,0 +1,367 @@
+/* ==========================================================================
+   Roll Call: "Ink & Stamp" design system
+   Paper, ink and rubber stamps: a registrar's desk, done with a bit of joy.
+   Every text/background pair below meets WCAG AA (4.5:1) in both themes.
+   ========================================================================== */
+
+:root,
+[data-theme="paper"] {
+  --bg: #F6F0E4;          /* warm paper */
+  --surface: #FFFBF3;     /* index card */
+  --surface-2: #EFE6D4;   /* pressed card / table stripe */
+  --ink: #1D2B2A;         /* green-black ink: text, borders, shadows */
+  --ink-soft: #4F5C59;    /* secondary text (6.2:1 on paper) */
+  --line: #1D2B2A;
+  --line-soft: #CFC4AE;
+  --stamp: #B93A14;       /* vermilion stamp: primary action (white text 5.5:1) */
+  --on-stamp: #FFFBF3;
+  --marigold: #F2B33D;    /* highlight, focus ring (ink text 7.9:1) */
+  --on-marigold: #1D2B2A;
+  --sage: #2B6B52;        /* success (white text 6.1:1) */
+  --on-sage: #FFFBF3;
+  --danger: #B42318;      /* errors (6.4:1 on card) */
+  --sky: #CFE6E3;         /* info tint */
+  --blush: #F7D9CC;       /* soft accent tint */
+  --shadow: #1D2B2A;
+  --skeleton: #E6DCC8;
+  --skeleton-shine: #F6EFE1;
+  color-scheme: light;
+}
+
+[data-theme="night"] {
+  --bg: #13201E;
+  --surface: #1B2B28;
+  --surface-2: #233733;
+  --ink: #F4EEE2;
+  --ink-soft: #B7C1BC;
+  --line: #F4EEE2;
+  --line-soft: #3A524D;
+  --stamp: #FF8A5C;
+  --on-stamp: #13201E;
+  --marigold: #F4BE55;
+  --on-marigold: #13201E;
+  --sage: #7DD3AE;
+  --on-sage: #13201E;
+  --danger: #FF9A8F;
+  --sky: #24403C;
+  --blush: #3B2A25;
+  --shadow: #050B0A;
+  --skeleton: #24372F;
+  --skeleton-shine: #2E453F;
+  color-scheme: dark;
+}
+
+:root {
+  /* Type */
+  --font-display: "Bricolage Grotesque", "Atkinson Hyperlegible", Georgia, serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", Consolas, monospace;
+  --step--1: clamp(0.83rem, 0.8rem + 0.1vw, 0.9rem);
+  --step-0: clamp(1rem, 0.96rem + 0.2vw, 1.08rem);
+  --step-1: clamp(1.2rem, 1.1rem + 0.45vw, 1.4rem);
+  --step-2: clamp(1.45rem, 1.25rem + 0.9vw, 1.95rem);
+  --step-3: clamp(1.8rem, 1.45rem + 1.7vw, 2.8rem);
+  --step-4: clamp(2.3rem, 1.6rem + 3.4vw, 4.4rem);
+
+  /* Space: a 4px base, roughly doubling */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 72px;
+
+  /* Corners: small and friendly, never pills except chips */
+  --r-s: 8px; --r-m: 12px; --r-l: 20px; --r-pill: 999px;
+
+  /* The signature: a solid offset shadow, like a card lifted off the desk */
+  --border-w: 2px;
+  --lift: 4px 4px 0 var(--shadow);
+  --lift-hover: 6px 6px 0 var(--shadow);
+  --lift-press: 1px 1px 0 var(--shadow);
+
+  /* Motion: quick and springy for feedback, slow and calm for ambience */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --t-fast: 140ms;
+  --t-med: 280ms;
+  --t-slow: 520ms;
+}
+
+/* ---------------------------------------------------------------- base */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }   /* components that set display must still honour the hidden attribute */
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--step-0);
+  line-height: 1.55;
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  margin: 0 0 var(--s-3);
+  font-weight: 750;
+  text-wrap: balance;
+}
+h1 { font-size: var(--step-4); font-weight: 800; }
+h2 { font-size: var(--step-3); }
+h3 { font-size: var(--step-2); }
+h4 { font-size: var(--step-1); font-weight: 700; }
+p { margin: 0 0 var(--s-4); max-width: 65ch; }
+a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 3px; text-decoration-color: var(--stamp); }
+a:hover { text-decoration-color: var(--ink); }
+img { max-width: 100%; display: block; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.muted { color: var(--ink-soft); }
+.eyebrow {
+  font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--ink-soft);
+}
+.squiggle {
+  /* hand-drawn underline under a highlighted word */
+  background: no-repeat left 100% / 100% 0.45em
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 12' preserveAspectRatio='none'%3E%3Cpath d='M2 8c18-6 30 3 48-1s27-5 44-1 19 2 24-1' fill='none' stroke='%23F2B33D' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-position: left 0 bottom -0.12em;
+  padding-bottom: 0.12em;
+}
+.icon { width: 1.25em; height: 1.25em; flex: none; vertical-align: -0.25em; }
+.visually-hidden {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* Focus: a thick marigold ring with an ink edge, visible on every background */
+:focus-visible {
+  outline: 3px solid var(--marigold);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--ink);
+  border-radius: var(--r-s);
+}
+
+/* ---------------------------------------------------------------- buttons */
+.btn {
+  --btn-bg: var(--surface);
+  --btn-fg: var(--ink);
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+  min-height: 44px; padding: 10px 18px;
+  font: 700 var(--step-0)/1 var(--font-display);
+  letter-spacing: -0.005em;
+  color: var(--btn-fg); background: var(--btn-bg);
+  border: var(--border-w) solid var(--line); border-radius: var(--r-m);
+  box-shadow: var(--lift);
+  cursor: pointer; text-decoration: none; user-select: none;
+  transition: transform var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out),
+              background-color var(--t-med) ease;
+}
+.btn:hover { transform: translate(-2px, -2px); box-shadow: var(--lift-hover); }
+.btn:active { transform: translate(3px, 3px); box-shadow: var(--lift-press); transition-duration: 60ms; }
+.btn--primary { --btn-bg: var(--stamp); --btn-fg: var(--on-stamp); }
+.btn--success { --btn-bg: var(--sage); --btn-fg: var(--on-sage); }
+.btn--highlight { --btn-bg: var(--marigold); --btn-fg: var(--on-marigold); }
+.btn--ghost { box-shadow: none; border-color: transparent; background: transparent; }
+.btn--ghost:hover { box-shadow: none; transform: none; background: var(--surface-2); }
+.btn--ghost:active { transform: scale(0.97); }
+.btn--small { min-height: 36px; padding: 6px 12px; font-size: var(--step--1); border-radius: var(--r-s); }
+.btn--icon { padding: 0; width: 44px; }
+.btn[disabled], .btn[aria-disabled="true"] {
+  cursor: not-allowed; opacity: 0.55; transform: none; box-shadow: none; filter: saturate(0.4);
+}
+.btn .icon { width: 1.15em; height: 1.15em; }
+.btn[aria-busy="true"] { cursor: progress; }
+.btn[aria-busy="true"] .btn__label { opacity: 0.75; }
+
+/* Hand-drawn spinner: an arc that chases itself */
+.spinner { width: 1.15em; height: 1.15em; flex: none; animation: spin 0.9s linear infinite; }
+.spinner circle { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round;
+  stroke-dasharray: 40 60; animation: dash 1.4s var(--ease-out) infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes dash { 0% { stroke-dashoffset: 0; } 50% { stroke-dashoffset: -30; } 100% { stroke-dashoffset: -100; } }
+
+/* ---------------------------------------------------------------- forms */
+.field { display: grid; gap: 6px; }
+.field__label { font-weight: 700; font-size: var(--step--1); letter-spacing: 0.01em; }
+.field__hint { font-size: var(--step--1); color: var(--ink-soft); margin: 0; }
+.input-wrap { position: relative; display: flex; align-items: center; }
+.input-wrap > .icon { position: absolute; left: 12px; color: var(--ink-soft); pointer-events: none; }
+.input-wrap > .icon ~ .input { padding-left: 42px; }
+.input {
+  width: 100%; min-height: 46px; padding: 10px 14px;
+  font: 400 var(--step-0)/1.3 var(--font-body); color: var(--ink);
+  background: var(--surface); border: var(--border-w) solid var(--line); border-radius: var(--r-m);
+  transition: box-shadow var(--t-fast) var(--ease-out), transform var(--t-fast) var(--ease-out);
+}
+.input::placeholder { color: var(--ink-soft); opacity: 0.85; }
+.input:hover { box-shadow: 2px 2px 0 var(--shadow); }
+.input:focus { outline: none; box-shadow: 4px 4px 0 var(--marigold), 4px 4px 0 2px var(--ink); transform: translate(-1px, -1px); }
+.field--error .input { border-color: var(--danger); box-shadow: 3px 3px 0 var(--danger); }
+.field__error { display: flex; gap: 6px; align-items: flex-start; color: var(--danger); font-size: var(--step--1); font-weight: 700; margin: 0; }
+.field--error .input { animation: nudge 0.36s var(--ease-out); }
+@keyframes nudge { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+.field--ok .input { border-color: var(--sage); }
+
+/* Chips: tag filters (toggle buttons) and labels */
+.chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 34px; padding: 4px 12px;
+  font: 700 var(--step--1)/1 var(--font-body); color: var(--ink);
+  background: var(--surface); border: var(--border-w) solid var(--line); border-radius: var(--r-pill);
+  cursor: pointer; transition: background-color var(--t-fast), transform var(--t-fast) var(--ease-spring);
+}
+.chip:hover { background: var(--surface-2); }
+.chip:active { transform: scale(0.94); }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.chip .icon { width: 1em; height: 1em; }
+.tag {
+  display: inline-block; padding: 2px 10px; border-radius: var(--r-pill);
+  font: 700 0.78rem/1.5 var(--font-body); background: var(--sky); color: var(--ink);
+  border: 1.5px solid var(--line);
+}
+.tag:nth-child(3n+2) { background: var(--blush); }
+.tag:nth-child(3n+3) { background: var(--surface-2); }
+
+/* ---------------------------------------------------------------- course card ("ticket") */
+.ticket {
+  /* Outer layer: carries the offset shadow as a drop-shadow, which follows the notched shape.
+     (A box-shadow on the masked layer itself would be clipped away by the mask.) */
+  --notch: 11px;
+  --stub-h: 78px;                       /* the stub below the tear line: 16px padding ×2 + a 44px button + borders */
+  /* Hole centre, measured on the card's outer (border) box: the middle of the stub's 2px dashed top edge. */
+  --tear: calc(100% - var(--stub-h) - 1px);
+  position: relative;
+  filter: drop-shadow(4px 4px 0 var(--shadow));
+  transition: transform var(--t-med) var(--ease-out), filter var(--t-med) var(--ease-out);
+}
+.ticket:hover { transform: translate(-2px, -3px) rotate(-0.4deg); filter: drop-shadow(6px 7px 0 var(--shadow)); }
+.ticket__paper {
+  position: relative; height: 100%;
+  display: grid; grid-template-rows: auto 1fr auto;
+  background: var(--surface);
+  border: var(--border-w) solid var(--line); border-radius: var(--r-l);
+  /* two semicircle notches where the stub tears off */
+  -webkit-mask: radial-gradient(circle var(--notch) at 0 var(--tear), #0000 98%, #000) left / 51% 100% no-repeat,
+                radial-gradient(circle var(--notch) at 100% var(--tear), #0000 98%, #000) right / 51% 100% no-repeat;
+          mask: radial-gradient(circle var(--notch) at 0 var(--tear), #0000 98%, #000) left / 51% 100% no-repeat,
+                radial-gradient(circle var(--notch) at 100% var(--tear), #0000 98%, #000) right / 51% 100% no-repeat;
+}
+/* ink rings that outline each notch */
+.ticket__paper::before, .ticket__paper::after {
+  /* positioned in the padding box, i.e. 2px (the border) inside the box the mask uses: compensate */
+  content: ""; position: absolute; top: calc(100% - var(--stub-h) + 1px);
+  width: calc(2 * var(--notch) + 4px); height: calc(2 * var(--notch) + 4px);
+  border: var(--border-w) solid var(--line); border-radius: 50%;
+  translate: 0 -50%;
+}
+/* each ring is centred on the card edge; keep only the half that lies on the card */
+.ticket__paper::before { left: calc(-1 * var(--notch) - 4px); clip-path: inset(0 0 0 50%); }
+.ticket__paper::after { right: calc(-1 * var(--notch) - 4px); clip-path: inset(0 50% 0 0); }
+.ticket__head { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); padding: var(--s-4) var(--s-5) 0; }
+.ticket__code {
+  font: 500 0.85rem/1 var(--font-mono); letter-spacing: 0.06em;
+  padding: 6px 8px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--marigold); color: var(--on-marigold);
+}
+.ticket__credits { display: inline-flex; gap: 4px; align-items: center; font-size: var(--step--1); color: var(--ink-soft); }
+.ticket__credits i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--ink); display: inline-block; }
+.ticket__credits i.on { background: var(--ink); }
+.ticket__body { padding: var(--s-3) var(--s-5) var(--s-4); }
+.ticket__title { font-size: var(--step-1); margin: 0 0 var(--s-2); }
+.ticket__meta { display: flex; align-items: center; gap: 6px; color: var(--ink-soft); font-size: var(--step--1); margin: 0 0 var(--s-3); }
+.ticket__stub {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-3);
+  height: var(--stub-h); padding: 0 var(--s-5);
+  border-top: 2px dashed var(--line-soft);
+}
+.ticket__stub .mono { font-size: var(--step--1); color: var(--ink-soft); }
+/* The "ENROLLED" rubber stamp */
+.stamp-mark {
+  position: absolute; top: 34%; right: 8%;
+  font: 800 1.05rem/1 var(--font-display); letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--sage); border: 3px solid var(--sage); border-radius: 8px; padding: 6px 10px;
+  transform: rotate(-11deg); opacity: 0.9; pointer-events: none;
+  mix-blend-mode: multiply;
+  background: repeating-linear-gradient(90deg, transparent 0 3px, color-mix(in srgb, var(--surface) 35%, transparent) 3px 4px);
+}
+[data-theme="night"] .stamp-mark { mix-blend-mode: normal; }
+
+/* ---------------------------------------------------------------- skeletons */
+.skeleton {
+  position: relative; overflow: hidden; border-radius: var(--r-s);
+  background: var(--skeleton); color: transparent;
+}
+.skeleton::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 20%, var(--skeleton-shine) 50%, transparent 80%);
+  transform: translateX(-100%); animation: shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer { to { transform: translateX(100%); } }
+.skeleton-line { height: 0.9em; margin: 0 0 10px; }
+.ticket--skeleton { filter: none; }
+.ticket--skeleton .ticket__paper, .ticket--skeleton .ticket__paper::before, .ticket--skeleton .ticket__paper::after { border-color: var(--line-soft); }
+.ticket--skeleton:hover { transform: none; filter: none; }
+
+/* ---------------------------------------------------------------- toasts */
+.toasts {
+  position: fixed; z-index: 50; right: var(--s-4); bottom: var(--s-4);
+  display: grid; gap: var(--s-3); width: min(380px, calc(100vw - 2 * var(--s-4)));
+}
+.toast {
+  position: relative; overflow: hidden;
+  display: grid; grid-template-columns: auto 1fr auto; gap: var(--s-3); align-items: start;
+  padding: var(--s-3) var(--s-4); background: var(--surface); color: var(--ink);
+  border: var(--border-w) solid var(--line); border-radius: var(--r-m); box-shadow: var(--lift);
+}
+.toast__icon {
+  display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+  background: var(--sage); color: var(--on-sage); border: 1.5px solid var(--line);
+}
+.toast--error .toast__icon { background: var(--danger); color: var(--surface); }
+.toast--wait .toast__icon { background: var(--marigold); color: var(--on-marigold); }
+.toast__title { font: 700 var(--step-0)/1.25 var(--font-display); margin: 2px 0; }
+.toast__body { margin: 0; font-size: var(--step--1); color: var(--ink-soft); }
+.toast__bar { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--marigold); transform-origin: left; }
+.toast--error .toast__bar { background: var(--danger); }
+.toast--success .toast__bar { background: var(--sage); }
+.toast-in { animation: toast-in var(--t-slow) var(--ease-spring) both; }
+.toast-out { animation: toast-out var(--t-med) var(--ease-out) both; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(18px) rotate(1.5deg) scale(0.96); } }
+@keyframes toast-out { to { opacity: 0; transform: translateX(40px) rotate(2deg); } }
+
+/* ---------------------------------------------------------------- cards & surfaces */
+.panel {
+  background: var(--surface); border: var(--border-w) solid var(--line); border-radius: var(--r-l);
+  box-shadow: var(--lift); padding: var(--s-5);
+}
+.stat { display: grid; gap: 2px; }
+.stat__value { font: 500 var(--step-3)/1 var(--font-mono); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.stat__label { font-size: var(--step--1); color: var(--ink-soft); }
+
+/* Entrance: cards rise and settle, one after another (JS sets --i) */
+.rise { animation: rise var(--t-slow) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(22px) rotate(var(--tilt, -1.2deg)); } }
+
+/* Success: a stamp thuds down, a tick draws itself */
+.stamp-in { animation: stamp-in 0.5s var(--ease-spring) both; }
+@keyframes stamp-in {
+  0% { opacity: 0; transform: rotate(-11deg) scale(2.4); }
+  60% { opacity: 1; transform: rotate(-11deg) scale(0.92); }
+  100% { opacity: 0.9; transform: rotate(-11deg) scale(1); }
+}
+.tick-draw path { stroke-dasharray: 30; stroke-dashoffset: 30; animation: draw 0.5s 0.15s var(--ease-out) forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.pop { animation: pop 0.45s var(--ease-spring) both; }
+@keyframes pop { from { transform: scale(0.6); opacity: 0; } }
+
+/* ---------------------------------------------------------------- reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important; scroll-behavior: auto !important;
+  }
+  .skeleton::after { display: none; }
+}
+/* The same, switchable from the UI (so it can be previewed without changing OS settings) */
+[data-motion="reduced"] *, [data-motion="reduced"] *::before, [data-motion="reduced"] *::after {
+  animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important;
+}
+[data-motion="reduced"] .skeleton::after { display: none; }

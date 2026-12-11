@@ -167,3 +167,47 @@ def test_deleting_a_course_deletes_its_submissions(client, upload_dir, admin_hea
     assert client.delete(f"/courses/{enrolled_course['id']}", headers=admin_headers).status_code == 204
     remaining = files_in(upload_dir)
     assert len(remaining) == 1 and remaining[0].endswith(".jpg")   # the avatar stays
+
+
+# ---------------------------------------------------------------- viewing a profile picture
+
+def test_student_downloads_own_picture(client, upload_dir, student, student_headers):
+    avatar(client, student["id"], student_headers, data=PNG, filename="me.png", content_type="image/png")
+    response = client.get(f"/student/{student['id']}/profile_picture", headers=student_headers)
+    assert response.status_code == 200
+    assert response.content == PNG
+    assert response.headers["content-type"] == "image/png"
+    # Private to the account: browsers and proxies must not keep a copy.
+    assert response.headers["cache-control"] == "private, no-store"
+    assert response.headers["x-content-type-options"] == "nosniff"
+
+
+def test_jpeg_picture_is_served_as_jpeg(client, upload_dir, student, student_headers):
+    avatar(client, student["id"], student_headers)
+    response = client.get(f"/student/{student['id']}/profile_picture", headers=student_headers)
+    assert response.headers["content-type"] == "image/jpeg"
+    assert response.content == JPEG
+
+
+def test_picture_download_permissions(client, upload_dir, student, student_headers, admin_headers,
+                                      registrar_headers, make_student, login):
+    avatar(client, student["id"], student_headers)
+    url = f"/student/{student['id']}/profile_picture"
+    other_headers = login(make_student(email="other@uni.edu")["email"])
+    assert client.get(url).status_code == 401
+    assert client.get(url, headers=other_headers).status_code == 403
+    assert client.get(url, headers=registrar_headers).status_code == 200
+    assert client.get(url, headers=admin_headers).status_code == 200
+    assert client.get("/student/999/profile_picture", headers=admin_headers).status_code == 404
+
+
+def test_no_picture_is_404(client, upload_dir, student, student_headers):
+    response = client.get(f"/student/{student['id']}/profile_picture", headers=student_headers)
+    assert response.status_code == 404
+    assert response.json()["detail"] == "This student has no profile picture"
+
+
+def test_missing_picture_file_is_404_not_500(client, upload_dir, student, student_headers):
+    name = avatar(client, student["id"], student_headers).json()["profile_picture"]
+    (upload_dir / "avatars" / name).unlink()
+    assert client.get(f"/student/{student['id']}/profile_picture", headers=student_headers).status_code == 404

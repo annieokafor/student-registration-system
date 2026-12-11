@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="paper">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Roll Call · Style preview</title>
+  <meta name="icons" content="assets/icons.svg">
+  <link rel="preload" href="vendor/fonts/bricolage-grotesque-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="vendor/fonts/atkinson-hyperlegible-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/fonts.css">
+  <link rel="stylesheet" href="assets/theme.css">
+  <link rel="stylesheet" href="assets/backgrounds.css">
+  <link rel="stylesheet" href="preview.css">
+  <script type="module" src="preview.js"></script>
+</head>
+<body>
+  <div class="bg" id="page-bg" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="wordmark" href="#top" aria-label="Roll Call style preview">
+      <svg aria-hidden="true"><use href="assets/icons.svg#i-mark"/></svg>
+      Roll Call <small>style preview</small>
+    </a>
+    <div class="controls">
+      <fieldset class="segmented" id="bg-picker">
+        <legend>Background</legend>
+        <label><input type="radio" name="bg" value="mesh" checked><span><i class="swatch-dot" style="background:#F2B33D"></i>Marigold mesh</span></label>
+        <label><input type="radio" name="bg" value="grain"><span><i class="swatch-dot" style="background:#EFE3CC"></i>Paper grain</span></label>
+        <label><input type="radio" name="bg" value="quilt"><span><i class="swatch-dot" style="background:#B93A14"></i>Campus quilt</span></label>
+        <label><input type="radio" name="bg" value="spotlight"><span><i class="swatch-dot" style="background:#13201E"></i>Night study</span></label>
+      </fieldset>
+      <fieldset class="segmented" id="view-picker">
+        <legend>View</legend>
+        <label><input type="radio" name="view" value="focus" checked><span>One at a time</span></label>
+        <label><input type="radio" name="view" value="compare"><span>Compare all 4</span></label>
+      </fieldset>
+      <fieldset class="segmented" id="motion-picker">
+        <legend>Motion</legend>
+        <label><input type="radio" name="motion" value="full" checked><span>Full motion</span></label>
+        <label><input type="radio" name="motion" value="reduced"><span>Reduced</span></label>
+      </fieldset>
+    </div>
+  </header>
+
+  <!-- ================================================================ ONE AT A TIME -->
+  <main id="focus-view" class="page" tabindex="-1">
+
+    <section class="hero" id="top">
+      <div>
+        <p class="eyebrow">Design direction · “Ink &amp; Stamp”</p>
+        <h1>Registration, with a little <span class="squiggle">ink</span> on its hands.</h1>
+        <p class="lede">A registrar’s desk, redrawn with joy: warm paper, deep green ink, a vermilion rubber stamp
+          and marigold highlights. Cards lift off the page with a solid offset shadow and press down when you
+          click, like real index cards.</p>
+        <div class="hero__actions">
+          <button class="btn btn--primary" type="button" data-demo="enroll-hero">
+            <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-check"/></svg><span class="btn__label">Enrol me</span></button>
+          <button class="btn" type="button" data-demo="toast-success">Browse courses
+            <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-arrow-right"/></svg></button>
+        </div>
+      </div>
+      <div class="stats" aria-label="Sample numbers">
+        <div class="stat"><span class="stat__value" data-count-to="128">0</span><span class="stat__label">courses this semester</span></div>
+        <div class="stat"><span class="stat__value" data-count-to="3420">0</span><span class="stat__label">students enrolled</span></div>
+        <div class="stat"><span class="stat__value" data-count-to="96.4" data-decimals="1">0</span><span class="stat__label">% got their first pick</span></div>
+      </div>
+    </section>
+
+    <!-- ---------------------------------------------------------- identity -->
+    <section class="section" aria-labelledby="identity-h">
+      <header><h2 id="identity-h">Identity</h2><p>Palette, type, shape and icons. Every pairing passes WCAG AA.</p></header>
+      <div class="grid grid--2">
+        <div class="panel stack">
+          <h3><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-layers"/></svg>Palette</h3>
+          <div class="palette" id="palette"></div>
+        </div>
+        <div class="panel">
+          <h3><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-pencil"/></svg>Type</h3>
+          <div class="type-row"><p class="eyebrow">Bricolage Grotesque<br>headings</p>
+            <p style="font:800 var(--step-3)/1 var(--font-display);margin:0;letter-spacing:-.03em">Pick your semester.</p></div>
+          <div class="type-row"><p class="eyebrow">Atkinson Hyperlegible<br>body &amp; forms</p>
+            <p style="margin:0">Designed by the Braille Institute for clear letterforms: Il1 O0 rn m. Easy on tired eyes during registration week.</p></div>
+          <div class="type-row"><p class="eyebrow">IBM Plex Mono<br>codes &amp; numbers</p>
+            <p class="mono" style="margin:0;font-size:var(--step-1)">PHY262 · MAT201 · 0:42</p></div>
+          <h3 style="margin-top:var(--s-5)">Shape</h3>
+          <div class="tokens">
+            <div class="token-box" style="border-radius:var(--r-s)">8px</div>
+            <div class="token-box" style="border-radius:var(--r-m)">12px</div>
+            <div class="token-box" style="border-radius:var(--r-l)">20px</div>
+            <div class="token-box" style="border-radius:var(--r-m);box-shadow:var(--lift)">lift</div>
+          </div>
+          <p class="note">2px ink borders, small friendly corners, and a 4px solid shadow instead of blur.
+            Space runs on a 4px grid: 4 · 8 · 12 · 16 · 24 · 32 · 48 · 72.</p>
+        </div>
+        <div class="panel" style="grid-column:1/-1">
+          <h3><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-sparkle"/></svg>Icons <span class="muted" style="font:400 var(--step--1) var(--font-body)">(inline SVG, drawn for this app, 2px round strokes)</span></h3>
+          <div class="icons-grid" id="icons-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------------------------------------------------------- components -->
+    <section class="section" aria-labelledby="components-h">
+      <header><h2 id="components-h">Components</h2><p>Hover, press, tab through them: they all respond.</p></header>
+      <div class="grid grid--3">
+        <div class="panel stack">
+          <h3><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-arrow-right"/></svg>Buttons</h3>
+          <div class="row">
+            <button class="btn btn--primary" type="button">Enrol</button>
+            <button class="btn" type="button">Details</button>
+            <button class="btn btn--highlight" type="button"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-plus"/></svg>New course</button>
+          </div>
+          <div class="row">
+            <button class="btn btn--success" type="button"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-check"/></svg>Saved</button>
+            <button class="btn btn--ghost" type="button">Cancel</button>
+            <button class="btn" type="button" disabled>Disabled</button>
+          </div>
+          <div class="row">
+            <button class="btn btn--primary" type="button" aria-busy="true" disabled>
+              <svg class="spinner" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg><span class="btn__label">Signing in…</span></button>
+            <button class="btn btn--icon" type="button" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-sliders"/></svg></button>
+          </div>
+        </div>
+
+        <div class="panel stack">
+          <h3><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-pencil"/></svg>Inputs</h3>
+          <div class="field">
+            <label class="field__label" for="pv-name">Full name</label>
+            <input class="input" id="pv-name" placeholder="Ama Owusu" autocomplete="off">
+          </div>
+          <div class="field field--error">
+            <label class="field__label" for="pv-email">University email</label>
+            <div class="input-wrap"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-mail"/></svg>
+              <input class="input" id="pv-email" type="email" value="ama@uni.edu" aria-describedby="pv-email-err" aria-invalid="true"></div>
+            <p class="field__error" id="pv-email-err"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-alert"/></svg>
+              That email already has an account. Try logging in instead?</p>
+          </div>
+          <div class="field">
+            <label class="field__label" for="pv-search">Search courses</label>
+            <div class="input-wrap"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-search"/></svg>
+              <input class="input" id="pv-search" type="search" placeholder="Code, name or lecturer"></div>
+          </div>
+          <div class="chips" role="group" aria-label="Filter by tag">
+            <button class="chip" type="button" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-tag"/></svg>python</button>
+            <button class="chip" type="button" aria-pressed="false">lab</button>
+            <button class="chip" type="button" aria-pressed="false">core</button>
+          </div>
+        </div>
+
+        <div class="stack">
+          <div class="panel stack">
+            <h3><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-sparkle"/></svg>Toasts</h3>
+            <div class="row">
+              <button class="btn btn--small" type="button" data-demo="toast-success">Success</button>
+              <button class="btn btn--small" type="button" data-demo="toast-409">409 duplicate</button>
+              <button class="btn btn--small" type="button" data-demo="toast-403">403 unverified</button>
+              <button class="btn btn--small" type="button" data-demo="toast-429">429 countdown</button>
+            </div>
+            <div class="toast toast--success" style="position:relative">
+              <span class="toast__icon" aria-hidden="true"><svg class="icon"><use href="assets/icons.svg#i-check"/></svg></span>
+              <div><p class="toast__title">You’re in PHY262</p><p class="toast__body">Find it under My courses.</p></div>
+              <span></span>
+            </div>
+          </div>
+          <div class="panel stack">
+            <h3><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-refresh"/></svg>Loading</h3>
+            <div id="loading-demo"></div>
+            <button class="btn btn--small" type="button" data-demo="reload">
+              <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-refresh"/></svg>Load again</button>
+          </div>
+        </div>
+      </div>
+
+      <h3 style="margin-top:var(--s-7)">Course cards</h3>
+      <div class="tickets" id="tickets"></div>
+    </section>
+
+    <!-- ---------------------------------------------------------- motion -->
+    <section class="section" aria-labelledby="motion-h">
+      <header><h2 id="motion-h">Motion</h2><p>Quick and springy for feedback, slow and calm for the background. Switch to “Reduced” above to see the calm version.</p></header>
+      <div class="grid grid--2">
+        <div class="stack">
+          <h4>Page transition</h4>
+          <div class="device">
+            <div class="device__bar"><i></i><i></i><i></i><span id="device-url">/app/#/courses</span></div>
+            <div class="device__screen">
+              <div id="screen-a">
+                <p class="eyebrow">Course catalogue</p>
+                <h3 style="font-size:var(--step-2)">Semester 2</h3>
+                <ul class="mini-list"><li>PHY262 <span class="mono muted">3 cr</span></li><li>MAT201 <span class="mono muted">2 cr</span></li><li>CSC110 <span class="mono muted">1 cr</span></li></ul>
+              </div>
+              <div id="screen-b" hidden>
+                <p class="eyebrow">PHY262</p>
+                <h3 style="font-size:var(--step-2)">Computational Physics</h3>
+                <p class="muted">Dr. Akyana · 3 credits · python, lab</p>
+                <button class="btn btn--primary btn--small" type="button" tabindex="-1">Enrol</button>
+              </div>
+            </div>
+          </div>
+          <button class="btn btn--small" type="button" data-demo="navigate" style="justify-self:start">
+            <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-arrow-right"/></svg>Navigate</button>
+        </div>
+
+        <div class="stack">
+          <h4>Card entrance</h4>
+          <div class="mini-tickets" id="mini-tickets">
+            <div class="mini-ticket"><span class="ticket__code">PHY262</span><b>Computational Physics</b></div>
+            <div class="mini-ticket"><span class="ticket__code">MAT201</span><b>Calculus II</b></div>
+            <div class="mini-ticket"><span class="ticket__code">CSC110</span><b>Intro to Python</b></div>
+          </div>
+          <button class="btn btn--small" type="button" data-demo="stagger" style="justify-self:start">
+            <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-refresh"/></svg>Replay</button>
+
+          <h4 style="margin-top:var(--s-4)">Hover &amp; press</h4>
+          <div class="press-demo">
+            <p class="muted" style="margin:0">Buttons lift 2px on hover and sink into their shadow when pressed (60ms). Chips squash a little.
+              Keyboard users get the same press with <span class="kbd">Enter</span> or <span class="kbd">Space</span>, and a thick marigold focus ring.</p>
+          </div>
+        </div>
+
+        <div class="stack">
+          <h4>Success</h4>
+          <div class="panel success-stage" id="success-stage">
+            <div class="success-badge" id="success-badge" hidden>
+              <svg viewBox="0 0 24 24" class="tick-draw" aria-hidden="true"><path d="m4.6 12.6 4.6 4.5L19.6 6.7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <p id="success-text" class="muted" style="margin:0">Press the button to enrol.</p>
+            <button class="btn btn--primary" type="button" data-demo="enroll">
+              <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-check"/></svg><span class="btn__label">Enrol in PHY262</span></button>
+          </div>
+        </div>
+
+        <div class="stack">
+          <h4>Number counters</h4>
+          <div class="stats" id="counter-stats">
+            <div class="stat"><span class="stat__value" data-count-to="6">0</span><span class="stat__label">courses</span></div>
+            <div class="stat"><span class="stat__value" data-count-to="14">0</span><span class="stat__label">credits</span></div>
+            <div class="stat"><span class="stat__value" data-count-to="2">0</span><span class="stat__label">semester</span></div>
+          </div>
+          <button class="btn btn--small" type="button" data-demo="count" style="justify-self:start">
+            <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-refresh"/></svg>Count again</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================================================================ COMPARE ALL 4 -->
+  <div id="compare-view" class="compare" hidden></div>
+
+  <template id="mini-sample">
+    <div class="bg bg--contained" aria-hidden="true"></div>
+    <div class="content">
+      <h2><span class="label"></span><button class="btn btn--small" type="button" data-pick>Use this one</button></h2>
+      <div class="row">
+        <button class="btn btn--primary" type="button">Enrol</button>
+        <button class="btn" type="button">Details</button>
+        <button class="btn btn--ghost" type="button">Cancel</button>
+      </div>
+      <div class="field">
+        <label class="field__label">Search courses</label>
+        <div class="input-wrap"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#i-search"/></svg>
+          <input class="input" type="search" placeholder="Code, name or lecturer"></div>
+      </div>
+      <div class="slot-ticket"></div>
+      <div class="toast toast--wait">
+        <span class="toast__icon" aria-hidden="true"><svg class="icon"><use href="assets/icons.svg#i-clock"/></svg></span>
+        <div><p class="toast__title">Slow down a little</p><p class="toast__body">Too many attempts. You can try again in 0:42.</p></div><span></span>
+      </div>
+      <div class="row">
+        <span class="skeleton skeleton-line" style="width:40%"></span>
+        <span class="skeleton skeleton-line" style="width:25%"></span>
+      </div>
+    </div>
+  </template>
+
+  <div class="toasts" role="region" aria-label="Notifications"></div>
+</body>
+</html>

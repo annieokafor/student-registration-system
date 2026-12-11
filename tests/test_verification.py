@@ -34,7 +34,7 @@ def test_registration_emails_a_verification_link(client, outbox, session):
     register(client)
     [message] = outbox.to(STUDENT["email"])
     assert message.subject == "Verify your email address"
-    assert f"{settings.public_base_url}/auth/verify?token=" in message.body
+    assert f"{settings.public_base_url}/app/#/verify?token=" in message.body
 
     user = user_by_email(session, STUDENT["email"])
     assert user.email_verified_at is None

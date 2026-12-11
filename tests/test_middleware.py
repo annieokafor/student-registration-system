@@ -80,4 +80,4 @@ def test_log_email_backend_writes_the_email_to_the_log(caplog):
     send_verification_email("someone@uni.edu", "the-token")
     [record] = [r for r in caplog.records if r.name == "app.email"]
     assert "to=someone@uni.edu" in record.getMessage()
-    assert "/auth/verify?token=the-token" in record.getMessage()
+    assert "/app/#/verify?token=the-token" in record.getMessage()

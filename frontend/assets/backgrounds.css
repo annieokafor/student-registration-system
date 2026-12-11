@@ -1,0 +1,94 @@
+/* ==========================================================================
+   Four backgrounds. Each lives in a .bg layer: position it fixed (whole page) or absolute (a panel).
+   <div class="bg" data-bg="mesh|grain|quilt|spotlight"></div>
+   "spotlight" is the night theme; the others sit on paper.
+   ========================================================================== */
+.bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--bg); pointer-events: none; }
+.bg--contained { position: absolute; z-index: 0; border-radius: inherit; }
+
+/* 1. Marigold mesh: four soft blobs of ink-colours drifting slowly over paper */
+.bg[data-bg="mesh"] .blob {
+  position: absolute; width: 62vmax; height: 62vmax; border-radius: 46% 54% 58% 42% / 44% 47% 53% 56%;
+  filter: blur(70px); opacity: 0.55; will-change: transform;
+  animation: drift 38s ease-in-out infinite alternate;
+}
+.bg--contained[data-bg="mesh"] .blob { width: 90%; height: 90%; filter: blur(40px); }
+.bg[data-bg="mesh"] .blob:nth-child(1) { background: #F2B33D; top: -25%; left: -15%; }
+.bg[data-bg="mesh"] .blob:nth-child(2) { background: #F4A58A; top: 20%; right: -25%; animation-duration: 46s; animation-delay: -12s; }
+.bg[data-bg="mesh"] .blob:nth-child(3) { background: #9CCDB8; bottom: -35%; left: 10%; animation-duration: 52s; animation-delay: -20s; }
+.bg[data-bg="mesh"] .blob:nth-child(4) { background: #CFE6E3; top: 30%; left: 30%; width: 40vmax; height: 40vmax; animation-duration: 34s; animation-delay: -6s; }
+@keyframes drift {
+  0%   { transform: translate(0, 0) rotate(0deg) scale(1); }
+  33%  { transform: translate(8%, 6%) rotate(40deg) scale(1.08); }
+  66%  { transform: translate(-6%, 10%) rotate(-25deg) scale(0.94); }
+  100% { transform: translate(4%, -8%) rotate(15deg) scale(1.05); }
+}
+
+/* 2. Paper grain: fibre-flecked paper with a gentle film-grain shimmer */
+.bg[data-bg="grain"] {
+  background:
+    radial-gradient(ellipse at 20% 0%, #FFF8EA 0%, transparent 55%),
+    radial-gradient(ellipse at 100% 100%, #EFE3CC 0%, transparent 60%),
+    var(--bg);
+}
+.bg[data-bg="grain"]::before {
+  /* static fibres */
+  content: ""; position: absolute; inset: 0; opacity: 0.5;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.9' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0.11 0 0 0 0 0.17 0 0 0 0 0.16 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+}
+.bg[data-bg="grain"]::after {
+  /* moving grain */
+  content: ""; position: absolute; inset: -60%; opacity: 0.28; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.12 0 0 0 0 0.16 0 0 0 0 0.15 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: grain 1.1s steps(6) infinite;
+}
+@keyframes grain {
+  0% { transform: translate(0, 0); } 20% { transform: translate(-6%, 4%); } 40% { transform: translate(5%, -7%); }
+  60% { transform: translate(-3%, 8%); } 80% { transform: translate(7%, 3%); } 100% { transform: translate(-4%, -5%); }
+}
+
+/* 3. Campus quilt: a Bauhaus-ish tile of arcs, dots and crosses drifting diagonally, plus big slow shapes */
+.bg[data-bg="quilt"] .tiles {
+  position: absolute; inset: -160px; opacity: 0.2;   /* faint enough that body text over it stays easy to read */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cg fill='none' stroke='%231D2B2A' stroke-width='2'%3E%3Cpath d='M0 40a40 40 0 0 1 40-40' /%3E%3Cpath d='M80 80h40v40h-40z' stroke='%23B93A14'/%3E%3Cpath d='M128 20v16M120 28h16' stroke-linecap='round'/%3E%3Cpath d='M40 120a20 20 0 1 0 40 0' stroke='%232B6B52'/%3E%3C/g%3E%3Ccircle cx='30' cy='100' r='4' fill='%23F2B33D'/%3E%3Ccircle cx='140' cy='140' r='3' fill='%231D2B2A'/%3E%3Ccircle cx='100' cy='30' r='6' fill='none' stroke='%23F2B33D' stroke-width='3'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+  animation: quilt 60s linear infinite;
+}
+@keyframes quilt { to { transform: translate(160px, 160px); } }
+.bg[data-bg="quilt"] .shape { position: absolute; opacity: 0.85; will-change: transform; }
+.bg[data-bg="quilt"] .shape--sun {
+  width: 26vmax; height: 13vmax; top: 8%; right: -6vmax;
+  border-radius: 26vmax 26vmax 0 0; background: #F2B33D; opacity: 0.35;
+  animation: rock 24s ease-in-out infinite alternate; transform-origin: 50% 100%;
+}
+.bg[data-bg="quilt"] .shape--ring {
+  width: 18vmax; height: 18vmax; bottom: -5vmax; left: -4vmax;
+  border: 2.2vmax solid #B93A14; border-radius: 50%; opacity: 0.18;
+  animation: spin 90s linear infinite;
+}
+.bg[data-bg="quilt"] .shape--square {
+  width: 9vmax; height: 9vmax; bottom: 18%; right: 14%;
+  border: 3px solid #2B6B52; opacity: 0.35; animation: spin 120s linear infinite reverse;
+}
+.bg--contained[data-bg="quilt"] .shape--sun { width: 50%; height: 25%; }
+@keyframes rock { from { transform: rotate(-8deg); } to { transform: rotate(10deg); } }
+
+/* 4. Night study: calm deep green with a warm lamp that follows the cursor (backgrounds.js sets --x/--y) */
+.bg[data-bg="spotlight"] {
+  background:
+    radial-gradient(circle 360px at var(--x, 50%) var(--y, 35%), rgba(244, 190, 85, 0.16), transparent 70%),
+    radial-gradient(circle 900px at var(--x, 50%) var(--y, 35%), rgba(255, 138, 92, 0.07), transparent 70%),
+    var(--bg);
+}
+.bg[data-bg="spotlight"]::after {
+  /* a whisper of texture so the dark isn't flat */
+  content: ""; position: absolute; inset: 0; opacity: 0.08;
+  background-image: radial-gradient(rgba(244, 238, 226, 0.9) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Calm everything down for people who ask for less motion */
+@media (prefers-reduced-motion: reduce) {
+  .bg *, .bg::before, .bg::after { animation: none !important; }
+}
+[data-motion="reduced"] .bg *, [data-motion="reduced"] .bg::before, [data-motion="reduced"] .bg::after { animation: none !important; }

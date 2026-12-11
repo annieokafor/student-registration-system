@@ -27,7 +27,9 @@ def send_email(message: EmailMessage) -> None:
 
 
 def verification_link(token: str) -> str:
-    return f"{settings.public_base_url}/auth/verify?{urlencode({'token': token})}"
+    """Links to the frontend's verify page. The token sits after the "#", so browsers never send it to any
+    server: it stays out of access logs, proxies and Referer headers. The page then calls GET /auth/verify."""
+    return f"{settings.public_base_url}/app/#/verify?{urlencode({'token': token})}"
 
 
 def send_verification_email(to: str, token: str) -> None:

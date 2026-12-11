@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="paper">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Roll Call</title>
+  <meta name="description" content="Roll Call: sign up, browse the course catalogue and enrol in your courses.">
+  <meta name="icons" content="assets/icons.svg">
+  <meta name="theme-color" content="#F6F0E4">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="vendor/fonts/bricolage-grotesque-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="vendor/fonts/atkinson-hyperlegible-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/fonts.css">
+  <link rel="stylesheet" href="assets/theme.css">
+  <link rel="stylesheet" href="assets/backgrounds.css">
+  <link rel="stylesheet" href="assets/app.css">
+  <script src="js/boot.js"></script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main" id="skip-link">Skip to content</a>
+  <div class="bg" id="page-bg" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="wordmark" href="#/">
+        <svg aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-mark"/></svg>
+        <span>Roll Call</span>
+      </a>
+
+      <nav class="site-nav" id="site-nav" aria-label="Main">
+        <ul class="site-nav__list" id="nav-links"></ul>
+      </nav>
+
+      <div class="site-header__tools">
+        <button class="btn btn--ghost btn--icon" type="button" id="settings-button"
+                aria-expanded="false" aria-controls="settings-panel" aria-label="Display settings">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-sliders"/></svg>
+        </button>
+        <button class="btn btn--ghost btn--icon nav-toggle" type="button" id="nav-toggle"
+                aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-menu"/></svg>
+        </button>
+      </div>
+
+      <section class="settings" id="settings-panel" aria-labelledby="settings-title" hidden>
+        <h2 class="settings__title" id="settings-title">Display</h2>
+        <fieldset class="bg-options">
+          <legend>Background</legend>
+          <label class="bg-option"><input type="radio" name="background" value="grain">
+            <span class="bg-option__swatch" data-swatch="grain" aria-hidden="true"></span>
+            <span><strong>Paper grain</strong><small>Light · default</small></span></label>
+          <label class="bg-option"><input type="radio" name="background" value="mesh">
+            <span class="bg-option__swatch" data-swatch="mesh" aria-hidden="true"></span>
+            <span><strong>Marigold mesh</strong><small>Light · soft colour</small></span></label>
+          <label class="bg-option"><input type="radio" name="background" value="quilt">
+            <span class="bg-option__swatch" data-swatch="quilt" aria-hidden="true"></span>
+            <span><strong>Campus quilt</strong><small>Light · patterned</small></span></label>
+          <label class="bg-option"><input type="radio" name="background" value="spotlight">
+            <span class="bg-option__swatch" data-swatch="spotlight" aria-hidden="true"></span>
+            <span><strong>Night study</strong><small>Dark theme</small></span></label>
+        </fieldset>
+        <label class="switch">
+          <input type="checkbox" id="calm-motion">
+          <span class="switch__track" aria-hidden="true"></span>
+          <span>Calmer motion <small>Turns off big animations</small></span>
+        </label>
+      </section>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="view view--boot" aria-busy="true">
+      <noscript>
+        <div class="panel">
+          <h1>Roll Call needs JavaScript</h1>
+          <p>Please turn JavaScript on to sign up, browse courses and enrol.</p>
+        </div>
+      </noscript>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Roll Call · course registration</p>
+  </footer>
+
+  <div class="toasts" role="region" aria-label="Notifications"></div>
+</body>
+</html>

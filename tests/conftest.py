@@ -100,8 +100,8 @@ class Outbox:
 
     def last_token(self, address: str) -> str:
         """The token from the link in the latest email sent to `address`."""
-        link = re.search(r"https?://\S+/auth/verify\?\S+", self.to(address)[-1].body).group(0)
-        return parse_qs(urlsplit(link).query)["token"][0]
+        link = re.search(r"https?://\S+/app/#/verify\?\S+", self.to(address)[-1].body).group(0)
+        return parse_qs(urlsplit(link).fragment.partition("?")[2])["token"][0]
 
 
 @pytest.fixture(autouse=True)
