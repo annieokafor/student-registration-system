@@ -3,4 +3,5 @@ pydantic-settings>=2.0
 sqlmodel>=0.0.22
 argon2-cffi>=23.1
 pyjwt>=2.8
+limits>=4.0
 pytest>=8.0

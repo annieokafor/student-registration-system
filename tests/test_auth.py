@@ -12,6 +12,9 @@ from tests.conftest import PASSWORD, bearer, create_user
 
 
 def make_token(payload: dict, key: str | None = None, algorithm: str = "HS256") -> dict[str, str]:
+    """A hand-made login token; every claim is valid unless the test overrides it (None = leave it out)."""
+    payload = {"aud": "access", **payload}
+    payload = {claim: value for claim, value in payload.items() if value is not None}
     token = jwt.encode(payload, key if key is not None else settings.app_secret_key, algorithm=algorithm)
     return {"Authorization": f"Bearer {token}"}
 
@@ -29,7 +32,8 @@ def test_login_returns_a_working_bearer_token(client, admin):
     assert body["token_type"] == "bearer"
     assert body["expires_in"] == settings.access_token_expire_minutes * 60
 
-    claims = jwt.decode(body["access_token"], settings.app_secret_key, algorithms=[settings.jwt_algorithm])
+    claims = jwt.decode(body["access_token"], settings.app_secret_key, algorithms=[settings.jwt_algorithm],
+                        audience="access")
     assert claims["sub"] == str(admin.id)
     assert claims["exp"] - claims["iat"] == settings.access_token_expire_minutes * 60
 
@@ -62,7 +66,7 @@ def test_deactivated_account_cannot_log_in(client, session):
 
 def test_weak_hash_is_upgraded_on_login(client, session):
     weak = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1).hash(PASSWORD)
-    user = User(email="old@uni.edu", hashed_password=weak, role=Role.REGISTRAR)
+    user = User(email="old@uni.edu", hashed_password=weak, role=Role.REGISTRAR, email_verified_at=now())
     session.add(user)
     session.commit()
 
@@ -127,13 +131,14 @@ def test_token_with_other_hmac_algorithm_is_401(client, admin):
 
 
 @pytest.mark.parametrize("change", [
-    {"sub": None}, {"exp": None}, {"iat": None},   # None = leave the claim out
+    {"sub": None}, {"exp": None}, {"iat": None}, {"aud": None},   # None = leave the claim out
     {"sub": "not-a-number"},
+    {"aud": "email-verification"},                               # a verification token is not a login token
+    {"aud": "something-else"},
 ])
 def test_token_with_missing_or_bad_claims_is_401(client, admin, change):
     claims = {"sub": str(admin.id), "iat": now(), "exp": now() + timedelta(minutes=5)}
     claims.update(change)
-    claims = {key: value for key, value in claims.items() if value is not None}
     assert client.get("/users/me", headers=make_token(claims)).status_code == 401
 
 

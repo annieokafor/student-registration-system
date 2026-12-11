@@ -89,6 +89,15 @@ class User(SQLModel, table=True):
     role: Role
     is_active: bool = True
     created_at: datetime = Field(default_factory=utcnow)
+    email_verified_at: datetime | None = None
+    # A student's requested new email, waiting for its confirmation link to be clicked. Until then `email`
+    # stays the login email. pending_email_change_id ties each link to one request, so older links stop working.
+    pending_email: str | None = Field(default=None, max_length=70)
+    pending_email_change_id: str | None = Field(default=None, max_length=64)
+
+    @property
+    def is_verified(self) -> bool:
+        return self.email_verified_at is not None
 
     student: Optional["Student"] = Relationship(
         back_populates="user",
@@ -103,12 +112,17 @@ class UserPublic(SQLModel):
     email: str
     role: Role
     is_active: bool
+    email_verified: bool
+    pending_email: str | None = None
     created_at: datetime
     student_id: int | None = None
 
     @classmethod
     def from_user(cls, user: User) -> "UserPublic":
-        return cls.model_validate(user, update={"student_id": user.student.id if user.student else None})
+        return cls.model_validate(user, update={
+            "student_id": user.student.id if user.student else None,
+            "email_verified": user.is_verified,
+        })
 
 
 class StaffCreate(SQLModel):
@@ -139,6 +153,18 @@ class PasswordChange(SQLModel):
 
     current_password: str = Field(max_length=128)
     new_password: str = Field(min_length=8, max_length=128)
+
+
+class ResendVerification(SQLModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr = Field(max_length=70)
+
+    _lower_email = field_validator("email")(_normalize_email)
+
+
+class Message(SQLModel):
+    message: str
 
 
 class Token(SQLModel):
@@ -224,12 +250,15 @@ class StudentPatch(PatchModel):
 class StudentPublic(StudentProfile):
     id: int
     email: str
+    pending_email: str | None = Field(default=None, description="Requested new email, waiting for confirmation")
     registration_date_time: datetime
     profile_picture: str | None = None
 
     @classmethod
     def from_student(cls, student: Student) -> "StudentPublic":
-        return cls.model_validate(student, update={"email": student.user.email})
+        return cls.model_validate(
+            student, update={"email": student.user.email, "pending_email": student.user.pending_email}
+        )
 
 
 # ---------------------------------------------------------------- assignment submissions

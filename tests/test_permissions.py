@@ -123,7 +123,7 @@ def test_permission_matrix(client, world, role, name, method, path, body, expect
 
 def test_every_data_changing_route_requires_login(client):
     """Guards against a new POST/PUT/PATCH/DELETE route being added without auth."""
-    open_by_design = {("POST", "/token"), ("POST", "/auth/register")}
+    open_by_design = {("POST", "/token"), ("POST", "/auth/register"), ("POST", "/auth/resend-verification")}
     paths = client.get("/openapi.json").json()["paths"]
     unprotected = [
         (method.upper(), path)

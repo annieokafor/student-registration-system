@@ -5,7 +5,7 @@ from sqlmodel import select
 
 from database import SessionDep
 from dependencies import AdminUser, CurrentUser, forbidden
-from models import PasswordChange, StaffCreate, User, UserAdminPatch, UserPublic
+from models import PasswordChange, StaffCreate, User, UserAdminPatch, UserPublic, utcnow
 from routers.common import conflict, ensure_email_free, get_or_404, save
 from schemas import Pagination, Role
 from security import hash_password, verify_password
@@ -32,7 +32,9 @@ def change_my_password(body: PasswordChange, user: CurrentUser, session: Session
              summary="Create an admin or registrar account (admin only)")
 def create_staff_user(body: StaffCreate, _admin: AdminUser, session: SessionDep):
     ensure_email_free(session, body.email)
-    user = User(email=body.email, hashed_password=hash_password(body.password), role=body.role)
+    # Staff accounts are verified straight away: the admin vouches for the address.
+    user = User(email=body.email, hashed_password=hash_password(body.password), role=body.role,
+                email_verified_at=utcnow())
     return UserPublic.from_user(save(session, user, f"An account with email {body.email} already exists"))
 
 

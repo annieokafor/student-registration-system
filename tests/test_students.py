@@ -133,13 +133,17 @@ def test_delete_student_removes_their_account(client, session, admin_headers, st
 
 # ---------------------------------------------------------------- students on their own profile
 
-def test_student_can_change_name_age_and_email(client, student, student_headers, login):
+def test_student_can_change_name_age_and_request_an_email_change(client, student, student_headers, login,
+                                                                  outbox):
     response = client.patch(f"/student/{student['id']}", headers=student_headers,
                             json={"name": "Annie O.", "age": 21, "email": "annie.new@uni.edu"})
     assert response.status_code == 200
-    assert (response.json()["name"], response.json()["age"]) == ("Annie O.", 21)
-    # The email is the login name, so it changes there too.
-    assert client.post("/token", data={"username": STUDENT["email"], "password": PASSWORD}).status_code == 401
+    body = response.json()
+    assert (body["name"], body["age"]) == ("Annie O.", 21)
+    # The new email waits for confirmation (see test_email_change.py); the old one still logs in.
+    assert (body["email"], body["pending_email"]) == (STUDENT["email"], "annie.new@uni.edu")
+    login(STUDENT["email"])
+    client.get("/auth/verify", params={"token": outbox.last_token("annie.new@uni.edu")})
     login("annie.new@uni.edu")
 
 

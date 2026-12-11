@@ -30,14 +30,19 @@ def check_schema_is_current(bind=None) -> None:
     """create_all() adds missing tables but never changes existing ones, so a database made by an
     older version of the app would fail later, mid-request. Stop at startup with a clear message instead."""
     inspector = inspect(bind or engine)
+    outdated = False
     if inspector.has_table("student"):
         columns = {column["name"] for column in inspector.get_columns("student")}
-        if "user_id" not in columns or "hashed_password" in columns:
-            raise OutdatedDatabaseError(
-                f"The database at {settings.database_url} was created by an older version of this app "
-                "(before login accounts). It has no migration path: delete the file and restart the app, "
-                "then run `python -m create_admin` to create the first admin."
-            )
+        outdated = "user_id" not in columns or "hashed_password" in columns
+    if inspector.has_table("user"):
+        columns = {column["name"] for column in inspector.get_columns("user")}
+        outdated = outdated or not {"email_verified_at", "pending_email", "pending_email_change_id"} <= columns
+    if outdated:
+        raise OutdatedDatabaseError(
+            f"The database at {settings.database_url} was created by an older version of this app. "
+            "It has no migration path: delete the file and restart the app, "
+            "then run `python -m create_admin` to create the first admin."
+        )
 
 
 def create_db_and_tables(bind=None) -> None:

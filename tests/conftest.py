@@ -4,18 +4,24 @@ import os
 os.environ["APP_SECRET_KEY"] = "test-secret-key-that-is-at-least-32-characters"
 os.environ["DATABASE_URL"] = "sqlite://"
 
+import re
+from dataclasses import dataclass, field
+from urllib.parse import parse_qs, urlsplit
+
 import pytest
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 from sqlmodel import Session, SQLModel, create_engine
 from sqlmodel.pool import StaticPool
 
+import email_service
 import models  # noqa: F401
+import ratelimit
 import security
 from config import settings
 from database import get_session
 from main import app
-from models import Student, User
+from models import Student, User, utcnow
 from schemas import Role
 
 # Real argon2id, but with the cheapest parameters, so the suite does not spend ~0.1 s per hash.
@@ -46,19 +52,23 @@ def bearer(user_id: int) -> dict[str, str]:
     return {"Authorization": f"Bearer {security.create_access_token(user_id)}"}
 
 
-def create_user(session: Session, email: str, role: Role, password: str = PASSWORD, is_active: bool = True) -> User:
-    user = User(email=email, hashed_password=security.hash_password(password), role=role, is_active=is_active)
+def create_user(session: Session, email: str, role: Role, password: str = PASSWORD, is_active: bool = True,
+                verified: bool = True) -> User:
+    user = User(email=email, hashed_password=security.hash_password(password), role=role, is_active=is_active,
+                email_verified_at=utcnow() if verified else None)
     session.add(user)
     session.commit()
     session.refresh(user)
     return user
 
 
-def create_student(session: Session, email: str, password: str = PASSWORD, **profile) -> Student:
+def create_student(session: Session, email: str, password: str = PASSWORD, verified: bool = True,
+                   **profile) -> Student:
     """A student account and profile written straight to the database (no API call)."""
     fields = {"name": "Test Student", "age": 20, "program": "Physics", "track": "Biophotonics", "level": "200"}
     fields.update(profile)
-    user = User(email=email, hashed_password=security.hash_password(password), role=Role.STUDENT)
+    user = User(email=email, hashed_password=security.hash_password(password), role=Role.STUDENT,
+                email_verified_at=utcnow() if verified else None)
     student = Student(**fields, user=user)
     session.add(student)
     session.commit()
@@ -78,6 +88,40 @@ def engine():
 def session(engine):
     with Session(engine) as session:
         yield session
+
+
+@dataclass
+class Outbox:
+    """Every email the app "sent" during a test (they still go to the log as well)."""
+    messages: list[email_service.EmailMessage] = field(default_factory=list)
+
+    def to(self, address: str) -> list[email_service.EmailMessage]:
+        return [m for m in self.messages if m.to == address]
+
+    def last_token(self, address: str) -> str:
+        """The token from the link in the latest email sent to `address`."""
+        link = re.search(r"https?://\S+/auth/verify\?\S+", self.to(address)[-1].body).group(0)
+        return parse_qs(urlsplit(link).query)["token"][0]
+
+
+@pytest.fixture(autouse=True)
+def outbox(monkeypatch):
+    box = Outbox()
+    real_send = email_service.send_email
+
+    def record_and_send(message):
+        box.messages.append(message)
+        real_send(message)
+
+    monkeypatch.setattr(email_service, "send_email", record_and_send)
+    return box
+
+
+@pytest.fixture(autouse=True)
+def fresh_rate_limits():
+    ratelimit.reset()
+    yield
+    ratelimit.reset()
 
 
 @pytest.fixture(autouse=True)

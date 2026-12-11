@@ -19,6 +19,7 @@ def test_create_admin_from_env_password(engine, client, monkeypatch, capsys):
     with Session(engine) as session:
         user = session.exec(select(User).where(User.email == "boss@uni.edu")).one()
     assert user.role == Role.ADMIN and user.is_active
+    assert user.email_verified_at is not None             # the first admin is verified automatically
     assert verify_password("admin-password-123", user.hashed_password)
 
     token = client.post("/token", data={"username": "boss@uni.edu", "password": "admin-password-123"})
@@ -65,3 +66,14 @@ def test_database_from_before_accounts_is_refused_with_a_clear_message():
 
 def test_current_database_passes_the_check(engine):
     create_db_and_tables(engine)   # already up to date: no error
+
+
+def test_database_from_before_email_verification_is_refused():
+    old = create_engine("sqlite://", poolclass=StaticPool)
+    with old.begin() as connection:
+        connection.execute(text(
+            'CREATE TABLE "user" (id INTEGER PRIMARY KEY, email TEXT, hashed_password TEXT, role TEXT, '
+            "is_active BOOLEAN, created_at DATETIME)"
+        ))
+    with pytest.raises(OutdatedDatabaseError):
+        create_db_and_tables(old)

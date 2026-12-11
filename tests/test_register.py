@@ -13,6 +13,11 @@ def register(client, **overrides):
     return client.post("/auth/register", json={**STUDENT, **overrides})
 
 
+def verify(client, outbox, email):
+    response = client.get("/auth/verify", params={"token": outbox.last_token(email)})
+    assert response.status_code == 200, response.text
+
+
 def test_register_creates_a_student_account_and_profile(client, session):
     response = register(client, track="Applied Mathematics", level="100")
     assert response.status_code == 201
@@ -31,9 +36,12 @@ def test_register_needs_no_login(client):
     assert register(client).status_code == 201          # no Authorization header at all
 
 
-def test_registered_student_can_log_in_and_see_themselves(client):
+def test_registered_student_can_log_in_after_verifying(client, outbox):
     student = register(client, email="New.Student@Uni.edu").json()
-    response = client.post("/token", data={"username": "new.student@uni.edu", "password": PASSWORD})
+    login_form = {"username": "new.student@uni.edu", "password": PASSWORD}
+    assert client.post("/token", data=login_form).status_code == 403          # not verified yet
+    verify(client, outbox, "new.student@uni.edu")
+    response = client.post("/token", data=login_form)
     assert response.status_code == 200
     headers = {"Authorization": f"Bearer {response.json()['access_token']}"}
 
@@ -82,8 +90,9 @@ def test_register_validation(client, change):
     assert register(client, **change).status_code == 422
 
 
-def test_track_and_level_are_fixed_after_registration_except_for_admins(client, admin_headers):
+def test_track_and_level_are_fixed_after_registration_except_for_admins(client, admin_headers, outbox):
     student = register(client, track="Biophotonics", level="100").json()
+    verify(client, outbox, STUDENT["email"])
     token = client.post("/token", data={"username": STUDENT["email"], "password": PASSWORD}).json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
     url = f"/student/{student['id']}"
@@ -100,35 +109,3 @@ def test_track_and_level_are_fixed_after_registration_except_for_admins(client, 
 def test_admin_only_create_route_is_unchanged(client, registrar_headers):
     assert client.post("/student/", json=STUDENT).status_code == 401
     assert client.post("/student/", json=STUDENT, headers=registrar_headers).status_code == 403
-
-
-# ---------------------------------------------------------------- email changes after registration
-
-def test_student_email_change_updates_the_account_row(client, session):
-    student = register(client).json()
-    token = client.post("/token", data={"username": STUDENT["email"], "password": PASSWORD}).json()["access_token"]
-    headers = {"Authorization": f"Bearer {token}"}
-
-    response = client.patch(f"/student/{student['id']}", json={"email": "Changed@Uni.edu"}, headers=headers)
-    assert response.status_code == 200 and response.json()["email"] == "changed@uni.edu"
-
-    session.expire_all()
-    user = session.get(Student, student["id"]).user
-    assert user.email == "changed@uni.edu"                     # user.email is the one stored email
-    assert session.exec(select(User).where(User.email == STUDENT["email"])).first() is None
-    assert client.get("/users/me", headers=headers).json()["email"] == "changed@uni.edu"
-
-
-def test_student_email_change_to_a_taken_email_is_409_and_changes_nothing(client, session, registrar):
-    register(client, email="other@uni.edu")
-    student = register(client).json()
-    token = client.post("/token", data={"username": STUDENT["email"], "password": PASSWORD}).json()["access_token"]
-    headers = {"Authorization": f"Bearer {token}"}
-    url = f"/student/{student['id']}"
-
-    for taken in ("other@uni.edu", "OTHER@uni.edu", "registrar@uni.edu"):
-        assert client.patch(url, json={"email": taken}, headers=headers).status_code == 409
-        assert client.put(url, json={**PROFILE, "email": taken}, headers=headers).status_code == 409
-
-    session.expire_all()
-    assert session.get(Student, student["id"]).user.email == STUDENT["email"]

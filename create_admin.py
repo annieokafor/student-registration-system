@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None, engine: Engine | None = None) -> int:
 
     # Imported here so `--help` works even without APP_SECRET_KEY set.
     import database
-    from models import User
+    from models import User, utcnow
     from schemas import Role
     from security import hash_password
 
@@ -57,7 +57,8 @@ def main(argv: list[str] | None = None, engine: Engine | None = None) -> int:
         if session.exec(select(User).where(User.email == email)).first() is not None:
             print(f"An account with email {email} already exists; nothing was changed.", file=sys.stderr)
             return 1
-        user = User(email=email, hashed_password=hash_password(password), role=Role.ADMIN)
+        user = User(email=email, hashed_password=hash_password(password), role=Role.ADMIN,
+                    email_verified_at=utcnow())
         session.add(user)
         session.commit()
         session.refresh(user)
