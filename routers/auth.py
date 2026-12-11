@@ -1,12 +1,13 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, status
 from fastapi.security import OAuth2PasswordRequestForm
 
 from config import settings
 from database import SessionDep
 from dependencies import forbidden, unauthorized
-from models import Token, User
+from models import StudentCreate, StudentPublic, Token, User
+from routers.students import create_student_account
 from security import burn_password_check, create_access_token, hash_password, needs_rehash, verify_password
 from sqlmodel import select
 
@@ -36,3 +37,16 @@ def login_for_access_token(form: Annotated[OAuth2PasswordRequestForm, Depends()]
         access_token=create_access_token(user.id),
         expires_in=settings.access_token_expire_minutes * 60,
     )
+
+
+@router.post(
+    "/auth/register",
+    response_model=StudentPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Sign yourself up as a student (public)",
+)
+def register(student_in: StudentCreate, session: SessionDep):
+    """Creates a student account and profile. The role is always `student`: sending a `role` (or any other
+    unknown field) is rejected with 422. Track and level are chosen here; afterwards only an admin can change
+    them. Log in at POST /token."""
+    return create_student_account(session, student_in)

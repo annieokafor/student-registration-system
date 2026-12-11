@@ -35,6 +35,17 @@ def ensure_student_may_change(user: User, student: Student, changes: dict) -> No
         raise forbidden(f"Students cannot change: {', '.join(sorted(changed))}")
 
 
+def create_student_account(session: SessionDep, student_in: StudentCreate) -> StudentPublic:
+    """Create a login account and its student profile. Shared by admin creation and self-registration.
+    The role is always student: StudentCreate has no role field and rejects unknown fields."""
+    ensure_email_free(session, student_in.email)
+    user = User(email=student_in.email, hashed_password=hash_password(student_in.password), role=Role.STUDENT)
+    # Built directly (not model_validate): user_id is filled in from the linked account when it is saved.
+    student = Student(**student_in.model_dump(exclude={"email", "password"}), user=user)
+    student = save(session, student, f"An account with email {student_in.email} already exists")
+    return StudentPublic.from_student(student)
+
+
 def apply_student_changes(session: SessionDep, student: Student, changes: dict) -> StudentPublic:
     email = changes.pop("email", None)
     if email is not None and email != student.user.email:
@@ -52,14 +63,9 @@ def apply_student_changes(session: SessionDep, student: Student, changes: dict) 
     "/",
     response_model=StudentPublic,
     status_code=status.HTTP_201_CREATED,
-    summary="Create a student and their login account (admin only)")
+    summary="Create a student and their login account on their behalf (admin only)")
 def create_student(student_in: StudentCreate, _admin: AdminUser, session: SessionDep):
-    ensure_email_free(session, student_in.email)
-    user = User(email=student_in.email, hashed_password=hash_password(student_in.password), role=Role.STUDENT)
-    # Built directly (not model_validate): user_id is filled in from the linked account when it is saved.
-    student = Student(**student_in.model_dump(exclude={"email", "password"}), user=user)
-    student = save(session, student, f"An account with email {student_in.email} already exists")
-    return StudentPublic.from_student(student)
+    return create_student_account(session, student_in)
 
 
 @router.get(
