@@ -1,44 +1,87 @@
-from fastapi import APIRouter,Path,Query,Cookie,Header,status,Form,HTTPException,File,UploadFile
 import secrets
 from typing import Annotated
-from config import settings
-from schemas import StudentInput,Studentquery,Cookies,StudentOutput,StudentInDB,AcademicLevel,ProgramTrack,LoginResponse,PreferencesResponse
 
-router=APIRouter(
+from fastapi import APIRouter, Cookie, File, Form, Header, HTTPException, Path, Query, Response, UploadFile, status
+from sqlmodel import col, select
+
+from config import settings
+from database import SessionDep
+from models import Course, CoursePublic, Enrollment, Student, StudentCreate, StudentPatch, StudentPublic, StudentUpdate
+from routers.common import conflict, get_or_404, save
+from schemas import Cookies, LoginResponse, PreferencesResponse, StudentOrderBy, StudentQuery
+from security import hash_password
+
+router = APIRouter(
     prefix="/student",
     tags=["Students"]
 )
-@router.get("/filter")
-async def filter_students(
-    track: Annotated[ProgramTrack | None, Query(description="Filter by track")] = None,
-    level: Annotated[AcademicLevel | None, Query(description="Filter by academic level")] = None
-):
-    results = []
-    # track.value gives the exact string value (e.g., "Computational Physics")
-    #But track alone will return ProgramTrack.Computational Physics
-    if track:
-        results.append(f"Filtering by track: {track.value}")
-    if level:
-        results.append(f"Filtering by level: {level.value}")
-        
-    return {
-        "filters_applied": results,
-        "selected_track": track.value if track else None,
-        "selected_level": level.value if level else None
-    }
+
+StudentID = Annotated[int, Path(gt=0, description="The student's ID", examples=[7])]
+
+
+def ensure_email_free(session: SessionDep, email: str, exclude_id: int | None = None) -> None:
+    statement = select(Student.id).where(Student.email == email)
+    if exclude_id is not None:
+        statement = statement.where(Student.id != exclude_id)
+    if session.exec(statement).first() is not None:
+        raise conflict(f"A student with email {email} already exists")
+
+
+# ---------------------------------------------------------------- CRUD
+
+@router.post(
+    "/",
+    response_model=StudentPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create a new student")
+def create_student(student_in: StudentCreate, session: SessionDep):
+    ensure_email_free(session, student_in.email)
+    student = Student.model_validate(
+        student_in.model_dump(exclude={"password"}),
+        update={"hashed_password": hash_password(student_in.password)},
+    )
+    return save(session, student, f"A student with email {student_in.email} already exists")
+
+
+@router.get(
+    "/",
+    response_model=list[StudentPublic],
+    summary="List students, with optional filters and pagination")
+def list_students(query: Annotated[StudentQuery, Query()], session: SessionDep):
+    statement = select(Student)
+    if query.name:
+        statement = statement.where(col(Student.name).icontains(query.name))
+    if query.email:
+        statement = statement.where(Student.email == query.email.lower())
+    if query.age is not None:
+        statement = statement.where(Student.age == query.age)
+    if query.program:
+        statement = statement.where(col(Student.program).icontains(query.program))
+    if query.track:
+        statement = statement.where(Student.track == query.track)
+    if query.level:
+        statement = statement.where(Student.level == query.level)
+
+    order_column = {
+        StudentOrderBy.CREATED_AT: Student.registration_date_time,
+        StudentOrderBy.NAME: Student.name,
+        StudentOrderBy.EMAIL: Student.email,
+    }[query.order_by]
+    statement = statement.order_by(order_column, Student.id).offset(query.skip).limit(query.limit)
+    return session.exec(statement).all()
+
+
+# Static paths are declared before /{student_id} so they are matched first.
 
 @router.post(
         "/login/",
         status_code=status.HTTP_200_OK,
         response_model=LoginResponse,
         response_model_exclude_none=True,
-        #Documentation :)
         description="This part allows you login or access your identity",
         summary="Allows client to login",
-        #Schema and Life-cycle settings
         include_in_schema=True,
-        deprecated=False #yhh..We need this part mostdef.
-
+        deprecated=False
         )
 async def login(
     username:Annotated[str,Form()],
@@ -49,43 +92,16 @@ async def login(
         "status":"authenticated"
     }
 
-@router.post(
-        "/{student_id}/profile_picture",
-        status_code=status.HTTP_201_CREATED,
-        response_model_exclude_none=True,
-        description="create your profile picture",
-        summary="Allows client to have an avatar",
-        include_in_schema=True,
-        deprecated=False 
-        )
-async def upload_and_save_avatar(
-    student_id: int,
-    profile_picture: Annotated[UploadFile, File()]
-):
-    contents = await profile_picture.read()
-    student_profile_picture= f"student_profile_picture{student_id}.jpg"
-
-    #Write the contents to a file on your computer ("wb" = Write Binary)
-    with open(student_profile_picture, "wb") as f:
-        f.write(contents)
-
-    return {
-        "message": "File saved successfully!",
-        "saved_as": student_profile_picture
-    }
-
 @router.get(
         "/preferences/",
         status_code=status.HTTP_200_OK,
         response_model=PreferencesResponse,
         response_model_exclude_none=True,
-        #Documentation :)
         description="This is all about client preferences",
         summary="Allows the client to get preferences",
-        #Schema and Life-cycle settings
         include_in_schema=True,
         deprecated=False
-        ) #yhh..We need this part mostdef.)
+        )
 async def userpreferences(prefs:Annotated[Cookies,Cookie()]):
     return{
         "userpreferences":prefs.model_dump()
@@ -110,33 +126,71 @@ async def register_student(session_id:Annotated[str|None,Cookie()]=None):
         )
     return{"message":"You are registered!"}
 
-async def fake_password_hasher(raw_password:str):
-    return "studying_is_fun" + raw_password
 
-async def fake_save_student(student_in:StudentInput):
-    hashed_password=await fake_password_hasher(student_in.password)
-    student_in_db=StudentInDB(**student_in.model_dump(exclude={"password"}),hashed_password=hashed_password)
-    return student_in_db
+@router.get("/{student_id}", response_model=StudentPublic, summary="Get one student")
+def read_student(student_id: StudentID, session: SessionDep):
+    return get_or_404(session, Student, student_id)
 
-@router.post("/",
-    response_model=StudentOutput,
-    status_code=status.HTTP_201_CREATED,
-    summary="Created a new student")
-async def save_and_create_students(student:StudentInput):
-    student_saved=await fake_save_student(student)
-    return student_saved
 
-@router.get("/search/")
-async def search_student(filterqueries:Annotated[Studentquery,Query()]):
-    return{"filterby":filterqueries.model_dump()}
+@router.put("/{student_id}", response_model=StudentPublic, summary="Replace a student's details")
+def replace_student(student_id: StudentID, student_in: StudentUpdate, session: SessionDep):
+    student = get_or_404(session, Student, student_id)
+    ensure_email_free(session, student_in.email, exclude_id=student_id)
+    student.sqlmodel_update(student_in.model_dump())
+    return save(session, student, f"A student with email {student_in.email} already exists")
 
-@router.get("/{studentID}/")
-async def get_students(studentID:int=Path(gt=0,description="Get students by ID",examples=[7])):
-    if studentID>5000:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="You exceeded threshold of 5000!"
+
+@router.patch("/{student_id}", response_model=StudentPublic, summary="Change some of a student's details")
+def update_student(student_id: StudentID, student_in: StudentPatch, session: SessionDep):
+    student = get_or_404(session, Student, student_id)
+    changes = student_in.model_dump(exclude_unset=True)
+    if "email" in changes:
+        ensure_email_free(session, changes["email"], exclude_id=student_id)
+    student.sqlmodel_update(changes)
+    return save(session, student, f"A student with email {changes.get('email')} already exists")
+
+
+@router.delete("/{student_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete a student and their enrollments")
+def delete_student(student_id: StudentID, session: SessionDep):
+    student = get_or_404(session, Student, student_id)
+    session.delete(student)
+    session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{student_id}/courses", response_model=list[CoursePublic], summary="Courses a student is enrolled in")
+def list_student_courses(student_id: StudentID, session: SessionDep):
+    get_or_404(session, Student, student_id)
+    statement = (
+        select(Course)
+        .join(Enrollment, col(Enrollment.course_id) == Course.id)
+        .where(Enrollment.student_id == student_id)
+        .order_by(Enrollment.enrolled_at, Course.id)
+    )
+    return session.exec(statement).all()
+
+
+@router.post(
+        "/{student_id}/profile_picture",
+        status_code=status.HTTP_201_CREATED,
+        response_model_exclude_none=True,
+        description="create your profile picture",
+        summary="Allows client to have an avatar",
+        include_in_schema=True,
+        deprecated=False
         )
-    return{
-        "studentID":studentID
+async def upload_and_save_avatar(
+    student_id: int,
+    profile_picture: Annotated[UploadFile, File()]
+):
+    contents = await profile_picture.read()
+    student_profile_picture= f"student_profile_picture{student_id}.jpg"
+
+    #Write the contents to a file on your computer ("wb" = Write Binary)
+    with open(student_profile_picture, "wb") as f:
+        f.write(contents)
+
+    return {
+        "message": "File saved successfully!",
+        "saved_as": student_profile_picture
     }

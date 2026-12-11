@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     )
 
     app_secret_key: str  # required: the app refuses to start without APP_SECRET_KEY
+    database_url: str = f"sqlite:///{(Path(__file__).parent / 'app.db').as_posix()}"
 
 
 settings = Settings()

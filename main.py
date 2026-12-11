@@ -1,11 +1,23 @@
-from fastapi import FastAPI
-from routers import students,courses
+from contextlib import asynccontextmanager
 
-app=FastAPI(title="Student Registration System")
+from fastapi import FastAPI
+
+from database import create_db_and_tables
+from routers import courses, students
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    create_db_and_tables()
+    yield
+
+
+app = FastAPI(title="Student Registration System", lifespan=lifespan)
 
 app.include_router(students.router)
 app.include_router(courses.router)
 
+
 @app.get("/")
 async def home():
-    return{"message":"LET'S GET YOU REGISTERED!"}
+    return {"message": "LET'S GET YOU REGISTERED!"}

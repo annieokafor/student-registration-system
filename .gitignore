@@ -18,3 +18,4 @@ course_*_student_*.pdf
 .vscode/
 .idea/
 .DS_Store
+.pytest_cache/
