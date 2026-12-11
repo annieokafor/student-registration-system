@@ -1,6 +1,6 @@
 from enum import Enum
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class ProgramTrack(str, Enum):
@@ -53,8 +53,14 @@ class CourseQuery(Pagination):
     lecturer: str | None = Field(default=None, max_length=50, description="Part of the lecturer's name, any case")
     code: str | None = Field(default=None, examples=["MAT295"], pattern="^[A-Z]{3}[0-9]{3}$")
     credits: int | None = Field(default=None, ge=1, le=3)
-    tag: list[str] | None = Field(default=None, description="Courses that have any of these tags")
+    tag: list[str] | None = Field(default=None, description="Courses that have any of these tags (any case)")
     order_by: CourseOrderBy = CourseOrderBy.CREATED_AT
+
+    @field_validator("tag")
+    @classmethod
+    def lowercase_tags(cls, tags: list[str] | None) -> list[str] | None:
+        # Stored tags are lower-case (see models.normalize_tags), so match in lower case too.
+        return [tag.strip().lower() for tag in tags] if tags is not None else None
 
 
 class Cookies(BaseModel):

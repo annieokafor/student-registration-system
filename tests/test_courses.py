@@ -1,3 +1,4 @@
+from models import Course
 from tests.conftest import COURSE
 
 
@@ -5,7 +6,7 @@ def test_create_and_read_course(client):
     response = client.post("/courses/", json=COURSE)
     assert response.status_code == 201
     course = response.json()
-    assert course == {**COURSE, "id": course["id"]}
+    assert course == {**COURSE, "tags": ["python"], "id": course["id"]}
     assert client.get(f"/courses/{course['id']}").json() == course
     assert client.get("/courses/999").status_code == 404
 
@@ -49,7 +50,7 @@ def test_put_patch_delete_course(client, make_course):
 
     response = client.patch(f"/courses/{course['id']}", json={"lecturer": "Dr. New", "tags": ["A", "B"]})
     assert response.status_code == 200
-    assert response.json()["lecturer"] == "Dr. New" and response.json()["tags"] == ["A", "B"]
+    assert response.json()["lecturer"] == "Dr. New" and response.json()["tags"] == ["a", "b"]
     assert response.json()["name"] == "Renamed"
 
     assert client.patch(f"/courses/{course['id']}", json={"code": "MAT201"}).status_code == 409
@@ -69,3 +70,38 @@ def test_timetable_uses_new_course_fields(client):
         json={"courseInfo": COURSE, "startTime": "2026-01-05T08:00:00", "endTime": "2026-01-05T10:00:00"},
     )
     assert response.status_code == 201
+
+
+def test_tags_are_normalised_on_create(client):
+    response = client.post("/courses/", json={**COURSE, "tags": [" Python ", "python", "PYTHON", "Core", "", "  "]})
+    assert response.status_code == 201
+    assert response.json()["tags"] == ["python", "core"]
+
+
+def test_tags_are_normalised_on_put_and_patch(client, make_course):
+    course = make_course()
+    response = client.put(f"/courses/{course['id']}", json={**COURSE, "tags": ["Lab ", " LAB", "Physics"]})
+    assert response.json()["tags"] == ["lab", "physics"]
+
+    response = client.patch(f"/courses/{course['id']}", json={"tags": ["Core", "core ", " Intro"]})
+    assert response.json()["tags"] == ["core", "intro"]
+    # A PATCH that leaves tags out keeps them.
+    response = client.patch(f"/courses/{course['id']}", json={"credits": 1})
+    assert response.json()["tags"] == ["core", "intro"]
+
+
+def test_normalised_tags_are_what_is_stored(client, session, make_course):
+    course = make_course(tags=[" Data Science ", "data science"])
+    session.expire_all()
+    assert session.get(Course, course["id"]).tags == ["data science"]
+
+
+def test_tag_filter_ignores_case_and_whitespace(client, make_course):
+    make_course(code="PHY101", tags=["Physics", "Core"])
+    make_course(code="MAT201", tags=["math"])
+
+    codes = lambda params: [c["code"] for c in client.get("/courses/", params=params).json()]
+    assert codes({"tag": "PHYSICS"}) == ["PHY101"]
+    assert codes({"tag": "  core "}) == ["PHY101"]
+    assert codes({"tag": ["Math", "CORE"]}) == ["PHY101", "MAT201"]
+    assert codes({"tag": "chemistry"}) == []

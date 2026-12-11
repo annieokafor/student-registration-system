@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 from pydantic import ConfigDict, EmailStr, computed_field, field_validator, model_validator
-from sqlalchemy import JSON, Column, UniqueConstraint
+from sqlalchemy import JSON, CheckConstraint, Column, UniqueConstraint
 from sqlmodel import Field, Relationship, SQLModel
 
 from schemas import AcademicLevel, ProgramTrack
@@ -17,6 +17,14 @@ def utcnow() -> datetime:
 def _normalize_email(value: str | None) -> str | None:
     # Store emails lower-case so "Annie@x.com" and "annie@x.com" count as the same address.
     return value.lower() if value is not None else value
+
+
+def normalize_tags(tags: list[str] | None) -> list[str] | None:
+    """Strip, lower-case and de-duplicate tags, keeping first-seen order; blank tags are dropped."""
+    if tags is None:
+        return None
+    cleaned = (tag.strip().lower() for tag in tags)
+    return list(dict.fromkeys(tag for tag in cleaned if tag))
 
 
 class PatchModel(SQLModel):
@@ -36,12 +44,15 @@ class PatchModel(SQLModel):
 # ---------------------------------------------------------------- enrollment (link table)
 
 class Enrollment(SQLModel, table=True):
-    __table_args__ = (UniqueConstraint("student_id", "course_id", name="uq_enrollment_student_course"),)
+    __table_args__ = (
+        UniqueConstraint("student_id", "course_id", name="uq_enrollment_student_course"),
+        CheckConstraint("semester IN (1, 2)", name="ck_enrollment_semester"),
+    )
 
     id: int | None = Field(default=None, primary_key=True)
     student_id: int = Field(foreign_key="student.id", ondelete="CASCADE", index=True)
     course_id: int = Field(foreign_key="course.id", ondelete="CASCADE", index=True)
-    semester: str = Field(default="2", max_length=20)
+    semester: int = Field(default=2, ge=1, le=2)
     active: bool = True
     enrolled_at: datetime = Field(default_factory=utcnow)
 
@@ -50,10 +61,12 @@ class Enrollment(SQLModel, table=True):
 
 
 class EnrollmentCreate(SQLModel):
-    model_config = ConfigDict(extra="forbid", coerce_numbers_to_str=True)
+    model_config = ConfigDict(extra="forbid")
 
     student_id: int = Field(gt=0)
-    semester: str = Field(default="2", max_length=20, schema_extra={"examples": ["One"]})
+    # strict: only the JSON integers 1 or 2; "1", true and 1.0 are rejected.
+    semester: int = Field(default=2, ge=1, le=2, description="Semester 1 or 2",
+                          schema_extra={"strict": True, "examples": [1]})
     active: bool = True
 
 
@@ -61,7 +74,7 @@ class EnrollmentPublic(SQLModel):
     id: int
     student_id: int
     course_id: int
-    semester: str
+    semester: int
     active: bool
     enrolled_at: datetime
 
@@ -145,7 +158,9 @@ class CourseBase(SQLModel):
                           schema_extra={"examples": ["Dr.Akyana"]})
     credits: int = Field(gt=0, le=3, schema_extra={"examples": [2]})
     tags: list[str] = Field(default_factory=list, description="Labels for the course",
-                            schema_extra={"examples": [["Python"]]})
+                            schema_extra={"examples": [["python"]]})
+
+    _normalize_tags = field_validator("tags")(normalize_tags)
 
 
 class Course(CourseBase, table=True):
@@ -177,6 +192,8 @@ class CoursePatch(PatchModel):
     lecturer: str | None = Field(default=None, max_length=50)
     credits: int | None = Field(default=None, gt=0, le=3)
     tags: list[str] | None = None
+
+    _normalize_tags = field_validator("tags")(normalize_tags)
 
 
 class CoursePublic(CourseBase):
